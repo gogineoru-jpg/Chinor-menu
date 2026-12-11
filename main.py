@@ -1,21 +1,26 @@
 """
-Онлайн-меню кафе + админка.
-FastAPI, база через SQLAlchemy (PostgreSQL на Render или SQLite локально).
-Фото блюд хранятся прямо в базе, поэтому не пропадают при перезапуске Render.
+Chinor Milliy taomlari — рабочая программа кафе для сотрудников.
+
+Роли:
+  admin   — меню, цены, фото, сотрудники, отчёты, долги (логин admin, пароль из ADMIN_PASSWORD)
+  waiter  — официант: открывает стол, отправляет заказ на кухню, закрывает счёт
+  kitchen — экран кухни: видит новые заказы со звуком, отмечает «Готово»
 
 Переменные окружения:
-  DATABASE_URL    — строка подключения к PostgreSQL (если нет — локальный файл menu.db)
-  ADMIN_PASSWORD  — пароль для входа в админку (обязательно задать!)
-  SECRET_KEY      — необязательно; если не задан, вычисляется из пароля и адреса базы
+  DATABASE_URL    — PostgreSQL (без неё — локальный файл menu.db)
+  ADMIN_PASSWORD  — пароль админа
+  SECRET_KEY      — необязательно
+  TZ_OFFSET       — смещение часового пояса в часах (по умолчанию 5 — Ташкент)
 """
-import os, time, hmac, hashlib
+import os, time, hmac, hashlib, secrets
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Depends, UploadFile, File
-from fastapi.responses import FileResponse, Response, JSONResponse
+from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import (create_engine, Column, Integer, String, Text, Boolean,
+from sqlalchemy import (create_engine, Column, Integer, String, Text, Boolean, DateTime,
                         LargeBinary, ForeignKey, select, delete, func)
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
@@ -26,14 +31,23 @@ if DB_URL.startswith("postgres://"):
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 SECRET_KEY = os.getenv("SECRET_KEY") or hashlib.sha256(
     ("chinor-menu|" + ADMIN_PASSWORD + "|" + DB_URL).encode()).hexdigest()
-TOKEN_HOURS = 24 * 7
-MAX_PHOTO = 3 * 1024 * 1024  # 3 МБ
+TZ = timezone(timedelta(hours=float(os.getenv("TZ_OFFSET", "5"))))
+TOKEN_DAYS = 30
+MAX_PHOTO = 3 * 1024 * 1024
 STATIC = Path(__file__).parent / "static"
 
 engine = create_engine(DB_URL, pool_pre_ping=True,
                        connect_args={"check_same_thread": False} if DB_URL.startswith("sqlite") else {})
 SessionLocal = sessionmaker(bind=engine, autoflush=False)
 Base = declarative_base()
+
+
+def now():
+    return datetime.now(timezone.utc).replace(tzinfo=None)  # храним в UTC без зоны
+
+
+def iso(dt):
+    return (dt.replace(tzinfo=timezone.utc).isoformat()) if dt else None
 
 
 # ---------- таблицы ----------
@@ -53,7 +67,7 @@ class Item(Base):
     description = Column(Text, default="")
     weight = Column(String(50), default="")
     price = Column(Integer, default=0)
-    tags = Column(String(100), default="")          # "hit,veg,hot"
+    tags = Column(String(100), default="")
     available = Column(Boolean, default=True)
     photo_id = Column(Integer, nullable=True)
     sort = Column(Integer, default=0)
@@ -72,42 +86,95 @@ class Setting(Base):
     value = Column(Text, default="")
 
 
+class User(Base):
+    __tablename__ = "staff_users"
+    id = Column(Integer, primary_key=True)
+    login = Column(String(50), unique=True, nullable=False)
+    name = Column(String(100), nullable=False)
+    role = Column(String(20), default="waiter")  # waiter / kitchen
+    pw_hash = Column(String(200), nullable=False)
+    active = Column(Boolean, default=True)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    id = Column(Integer, primary_key=True)
+    table_no = Column(Integer, nullable=False)
+    guests = Column(Integer, default=1)
+    waiter_id = Column(Integer, nullable=True)
+    waiter_name = Column(String(100), default="")
+    status = Column(String(20), default="open")  # open / closed / cancelled
+    note = Column(Text, default="")
+    created_at = Column(DateTime, default=now)
+    closed_at = Column(DateTime, nullable=True)
+    closed_by = Column(String(100), default="")
+    payment = Column(String(20), default="")  # cash / card / transfer / debt
+    subtotal = Column(Integer, default=0)
+    service = Column(Integer, default=0)
+    total = Column(Integer, default=0)
+    debt_name = Column(String(150), default="")
+    debt_phone = Column(String(50), default="")
+    debt_paid = Column(Integer, default=0)
+    debt_closed_at = Column(DateTime, nullable=True)
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    id = Column(Integer, primary_key=True)
+    order_id = Column(Integer, ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
+    ticket_id = Column(Integer, nullable=True)
+    item_id = Column(Integer, nullable=True)
+    name = Column(String(150), nullable=False)
+    price = Column(Integer, default=0)
+    qty = Column(Integer, default=1)
+    comment = Column(String(200), default="")
+
+
+class Ticket(Base):
+    __tablename__ = "kitchen_tickets"
+    id = Column(Integer, primary_key=True)
+    order_id = Column(Integer, ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
+    table_no = Column(Integer, nullable=False)
+    waiter_name = Column(String(100), default="")
+    note = Column(Text, default="")
+    status = Column(String(20), default="new")  # new / done / cancelled
+    created_at = Column(DateTime, default=now)
+    done_at = Column(DateTime, nullable=True)
+
+
 DEFAULT_SETTINGS = {
     "name": "Chinor Milliy taomlari",
-    "subtitle": "Национальная узбекская кухня, свежий хлеб из тандыра",
-    "address": "Ташкент, ул. Примерная, 12",
-    "phone": "+998 90 123-45-67",
-    "hours": "09:00–23:00",
+    "subtitle": "Национальная узбекская кухня",
+    "address": "",
+    "phone": "",
+    "hours": "",
     "service": "10",
-    "footer": "Цены указаны в сумах. Об аллергиях сообщите официанту.",
+    "tables": "15",
+    "footer": "",
 }
 
 SAMPLE = [
-    ("Горячие блюда", "Готовим в казане и на мангале", [
-        ("Плов ташкентский", "Рис девзира, баранина, жёлтая морковь, перепелиное яйцо, казы", "400 г", 55000, "hit"),
-        ("Лагман жареный", "Тянутая лапша, говядина, болгарский перец, яйцо", "380 г", 48000, ""),
-        ("Шашлык из баранины", "Корейка на мангале, лук с барбарисом", "200 г", 42000, "hit"),
-        ("Манты с тыквой", "5 штук, сметана", "350 г", 38000, "veg"),
+    ("Горячие блюда", "", [
+        ("Плов ташкентский", "Рис девзира, баранина, жёлтая морковь", "400 г", 55000, "hit"),
+        ("Лагман жареный", "Тянутая лапша, говядина, овощи", "380 г", 48000, ""),
+        ("Шашлык из баранины", "Корейка на мангале", "200 г", 42000, "hit"),
+        ("Манты", "5 штук", "350 г", 38000, ""),
     ]),
-    ("Супы", "Подаём с лепёшкой", [
-        ("Шурпа", "Баранина, нут, овощи, зелень", "400 мл", 35000, ""),
-        ("Мастава", "Рисовый суп с говядиной и катыком", "400 мл", 32000, ""),
+    ("Супы", "", [
+        ("Шурпа", "Баранина, нут, овощи", "400 мл", 35000, ""),
+        ("Мастава", "Рисовый суп с говядиной", "400 мл", 32000, ""),
     ]),
     ("Салаты", "", [
-        ("Ачичук", "Помидоры, лук, острый перец, райхон", "250 г", 18000, "veg,hot"),
-        ("Салат «Ташкент»", "Редька, говядина, яйцо, жареный лук", "250 г", 32000, "hit"),
+        ("Ачичук", "Помидоры, лук, острый перец", "250 г", 18000, "veg,hot"),
+        ("Салат «Ташкент»", "Редька, говядина, яйцо", "250 г", 32000, ""),
     ]),
-    ("Выпечка", "Из тандыра", [
-        ("Лепёшка тандырная", "С кунжутом и чернушкой", "1 шт", 6000, "veg"),
-        ("Самса с бараниной", "Слоёное тесто, лук", "1 шт", 12000, "hit"),
+    ("Выпечка", "", [
+        ("Лепёшка", "", "1 шт", 6000, ""),
+        ("Самса", "", "1 шт", 12000, ""),
     ]),
     ("Напитки", "", [
         ("Чай зелёный", "Чайник", "800 мл", 8000, ""),
-        ("Компот домашний", "Сухофрукты", "1 л", 20000, ""),
-    ]),
-    ("Десерты", "", [
-        ("Чак-чак", "С мёдом и грецким орехом", "150 г", 18000, ""),
-        ("Пахлава", "Слоёная, с фисташкой", "2 шт", 24000, "hit"),
+        ("Компот", "", "1 л", 20000, ""),
     ]),
 ]
 
@@ -128,7 +195,7 @@ def init_db():
         db.commit()
 
 
-app = FastAPI(title="Cafe menu")
+app = FastAPI(title="Chinor")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -145,53 +212,113 @@ def get_db():
         db.close()
 
 
-# ---------- вход админа ----------
-def make_token() -> str:
-    exp = str(int(time.time()) + TOKEN_HOURS * 3600)
-    sig = hmac.new(SECRET_KEY.encode(), exp.encode(), hashlib.sha256).hexdigest()
-    return f"{exp}.{sig}"
+def setting(db, key, default=""):
+    s = db.get(Setting, key)
+    return s.value if s and s.value is not None else default
 
 
-def check_token(token: str) -> bool:
+# ---------- пароли и вход ----------
+def hash_pw(pw: str) -> str:
+    salt = secrets.token_hex(8)
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt.encode(), 120_000).hex()
+    return f"{salt}${h}"
+
+
+def check_pw(pw: str, stored: str) -> bool:
     try:
-        exp, sig = token.split(".", 1)
-        good = hmac.new(SECRET_KEY.encode(), exp.encode(), hashlib.sha256).hexdigest()
-        return hmac.compare_digest(sig, good) and int(exp) > time.time()
+        salt, h = stored.split("$", 1)
+        return hmac.compare_digest(h, hashlib.pbkdf2_hmac("sha256", pw.encode(), salt.encode(), 120_000).hex())
     except Exception:
         return False
 
 
-def require_admin(request: Request):
-    auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer ") or not check_token(auth[7:]):
-        raise HTTPException(401, "Нужно войти заново")
+def make_token(uid: int, role: str) -> str:
+    exp = int(time.time()) + TOKEN_DAYS * 86400
+    body = f"{uid}.{role}.{exp}"
+    sig = hmac.new(SECRET_KEY.encode(), body.encode(), hashlib.sha256).hexdigest()
+    return f"{body}.{sig}"
 
+
+def read_token(token: str):
+    try:
+        uid, role, exp, sig = token.split(".")
+        good = hmac.new(SECRET_KEY.encode(), f"{uid}.{role}.{exp}".encode(), hashlib.sha256).hexdigest()
+        if hmac.compare_digest(sig, good) and int(exp) > time.time():
+            return int(uid), role
+    except Exception:
+        pass
+    return None
+
+
+class Me:
+    def __init__(self, uid, role, name):
+        self.id, self.role, self.name = uid, role, name
+
+
+def current(request: Request, db: Session = Depends(get_db)) -> Me:
+    auth = request.headers.get("Authorization", "")
+    t = read_token(auth[7:]) if auth.startswith("Bearer ") else None
+    if not t:
+        raise HTTPException(401, "Нужно войти")
+    uid, role = t
+    if role == "admin":
+        return Me(0, "admin", "Админ")
+    u = db.get(User, uid)
+    if not u or not u.active or u.role != role:
+        raise HTTPException(401, "Доступ закрыт")
+    return Me(u.id, u.role, u.name)
+
+
+def need(*roles):
+    def dep(me: Me = Depends(current)):
+        if me.role not in roles:
+            raise HTTPException(403, "Нет доступа")
+        return me
+    return dep
+
+
+admin_only = need("admin")
+staff = need("admin", "waiter")
+kitchen = need("admin", "kitchen", "waiter")
 
 _attempts: dict = {}
 
 
 class LoginIn(BaseModel):
+    login: str
     password: str
 
 
 @app.post("/api/login")
-def login(data: LoginIn, request: Request):
+def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
     ip = request.client.host if request.client else "?"
-    now = time.time()
-    tries = [t for t in _attempts.get(ip, []) if now - t < 600]
-    if len(tries) >= 8:
+    t0 = time.time()
+    tries = [t for t in _attempts.get(ip, []) if t0 - t < 600]
+    if len(tries) >= 10:
         raise HTTPException(429, "Слишком много попыток. Подождите 10 минут.")
-    if not ADMIN_PASSWORD:
-        raise HTTPException(500, "На сервере не задан ADMIN_PASSWORD")
-    if not hmac.compare_digest(data.password, ADMIN_PASSWORD):
-        tries.append(now)
-        _attempts[ip] = tries
-        raise HTTPException(401, "Неверный пароль")
-    _attempts.pop(ip, None)
-    return {"token": make_token()}
+    lg = data.login.strip().lower()
+    if lg == "admin":
+        if not ADMIN_PASSWORD:
+            raise HTTPException(500, "На сервере не задан ADMIN_PASSWORD")
+        if hmac.compare_digest(data.password, ADMIN_PASSWORD):
+            _attempts.pop(ip, None)
+            return {"token": make_token(0, "admin"), "role": "admin", "name": "Админ"}
+    else:
+        u = db.scalar(select(User).where(func.lower(User.login) == lg))
+        if u and u.active and check_pw(data.password, u.pw_hash):
+            _attempts.pop(ip, None)
+            return {"token": make_token(u.id, u.role), "role": u.role, "name": u.name}
+    tries.append(t0)
+    _attempts[ip] = tries
+    raise HTTPException(401, "Неверный логин или пароль")
 
 
-# ---------- публичное меню ----------
+@app.get("/api/me")
+def me_info(me: Me = Depends(current)):
+    return {"id": me.id, "role": me.role, "name": me.name}
+
+
+# ---------- меню ----------
 def item_dict(i: Item):
     return {"id": i.id, "category_id": i.category_id, "name": i.name, "description": i.description or "",
             "weight": i.weight or "", "price": i.price or 0,
@@ -199,21 +326,16 @@ def item_dict(i: Item):
             "available": bool(i.available), "photo_id": i.photo_id, "sort": i.sort or 0}
 
 
-def full_menu(db: Session, only_available_cats=False):
+@app.get("/api/menu")
+def menu(db: Session = Depends(get_db), me: Me = Depends(current)):
     settings = {s.key: s.value for s in db.scalars(select(Setting))}
     cats = db.scalars(select(Category).order_by(Category.sort, Category.id)).all()
     items = db.scalars(select(Item).order_by(Item.sort, Item.id)).all()
-    return {
+    return JSONResponse({
         "settings": settings,
         "categories": [{"id": c.id, "name": c.name, "note": c.note or "", "sort": c.sort or 0} for c in cats],
         "items": [item_dict(i) for i in items],
-    }
-
-
-@app.get("/api/menu")
-def public_menu(db: Session = Depends(get_db)):
-    data = full_menu(db)
-    return JSONResponse(data, headers={"Cache-Control": "no-cache"})
+    }, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/img/{photo_id}")
@@ -221,13 +343,11 @@ def photo(photo_id: int, db: Session = Depends(get_db)):
     p = db.get(Photo, photo_id)
     if not p:
         raise HTTPException(404)
-    # у каждой новой фотографии новый id, поэтому можно кэшировать надолго
     return Response(p.data, media_type=p.content_type,
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
-# ---------- админ: настройки ----------
-@app.put("/api/admin/settings", dependencies=[Depends(require_admin)])
+@app.put("/api/admin/settings", dependencies=[Depends(admin_only)])
 def save_settings(data: dict, db: Session = Depends(get_db)):
     for k, v in data.items():
         if k not in DEFAULT_SETTINGS:
@@ -241,14 +361,13 @@ def save_settings(data: dict, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
-# ---------- админ: категории ----------
 class CatIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     note: str = ""
     sort: int = 0
 
 
-@app.post("/api/admin/categories", dependencies=[Depends(require_admin)])
+@app.post("/api/admin/categories", dependencies=[Depends(admin_only)])
 def add_cat(data: CatIn, db: Session = Depends(get_db)):
     c = Category(**data.model_dump())
     db.add(c)
@@ -256,7 +375,7 @@ def add_cat(data: CatIn, db: Session = Depends(get_db)):
     return {"id": c.id}
 
 
-@app.put("/api/admin/categories/{cid}", dependencies=[Depends(require_admin)])
+@app.put("/api/admin/categories/{cid}", dependencies=[Depends(admin_only)])
 def edit_cat(cid: int, data: CatIn, db: Session = Depends(get_db)):
     c = db.get(Category, cid)
     if not c:
@@ -267,7 +386,7 @@ def edit_cat(cid: int, data: CatIn, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
-@app.delete("/api/admin/categories/{cid}", dependencies=[Depends(require_admin)])
+@app.delete("/api/admin/categories/{cid}", dependencies=[Depends(admin_only)])
 def del_cat(cid: int, db: Session = Depends(get_db)):
     c = db.get(Category, cid)
     if not c:
@@ -279,7 +398,6 @@ def del_cat(cid: int, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
-# ---------- админ: блюда ----------
 class ItemIn(BaseModel):
     category_id: int
     name: str = Field(min_length=1, max_length=150)
@@ -304,7 +422,7 @@ def _apply(i: Item, data: ItemIn, db: Session):
         db.execute(delete(Photo).where(Photo.id == old_photo))
 
 
-@app.post("/api/admin/items", dependencies=[Depends(require_admin)])
+@app.post("/api/admin/items", dependencies=[Depends(admin_only)])
 def add_item(data: ItemIn, db: Session = Depends(get_db)):
     i = Item()
     _apply(i, data, db)
@@ -313,7 +431,7 @@ def add_item(data: ItemIn, db: Session = Depends(get_db)):
     return item_dict(i)
 
 
-@app.put("/api/admin/items/{iid}", dependencies=[Depends(require_admin)])
+@app.put("/api/admin/items/{iid}", dependencies=[Depends(admin_only)])
 def edit_item(iid: int, data: ItemIn, db: Session = Depends(get_db)):
     i = db.get(Item, iid)
     if not i:
@@ -328,7 +446,7 @@ class PatchIn(BaseModel):
     available: bool | None = None
 
 
-@app.patch("/api/admin/items/{iid}", dependencies=[Depends(require_admin)])
+@app.patch("/api/admin/items/{iid}", dependencies=[Depends(admin_only)])
 def patch_item(iid: int, data: PatchIn, db: Session = Depends(get_db)):
     i = db.get(Item, iid)
     if not i:
@@ -341,7 +459,7 @@ def patch_item(iid: int, data: PatchIn, db: Session = Depends(get_db)):
     return item_dict(i)
 
 
-@app.delete("/api/admin/items/{iid}", dependencies=[Depends(require_admin)])
+@app.delete("/api/admin/items/{iid}", dependencies=[Depends(admin_only)])
 def del_item(iid: int, db: Session = Depends(get_db)):
     i = db.get(Item, iid)
     if not i:
@@ -353,7 +471,7 @@ def del_item(iid: int, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
-@app.post("/api/admin/photo", dependencies=[Depends(require_admin)])
+@app.post("/api/admin/photo", dependencies=[Depends(admin_only)])
 async def upload_photo(file: UploadFile = File(...), db: Session = Depends(get_db)):
     if file.content_type not in ("image/jpeg", "image/png", "image/webp"):
         raise HTTPException(400, "Нужна картинка JPG, PNG или WebP")
@@ -366,17 +484,405 @@ async def upload_photo(file: UploadFile = File(...), db: Session = Depends(get_d
     return {"id": p.id}
 
 
+# ---------- сотрудники ----------
+class UserIn(BaseModel):
+    login: str = Field(min_length=2, max_length=50, pattern=r"^[A-Za-z0-9_.-]+$")
+    name: str = Field(min_length=1, max_length=100)
+    role: str = Field(pattern=r"^(waiter|kitchen)$")
+    password: str = ""
+    active: bool = True
+
+
+def user_dict(u: User):
+    return {"id": u.id, "login": u.login, "name": u.name, "role": u.role, "active": u.active}
+
+
+@app.get("/api/admin/users", dependencies=[Depends(admin_only)])
+def users(db: Session = Depends(get_db)):
+    return [user_dict(u) for u in db.scalars(select(User).order_by(User.role, User.name))]
+
+
+@app.post("/api/admin/users", dependencies=[Depends(admin_only)])
+def add_user(data: UserIn, db: Session = Depends(get_db)):
+    if data.login.lower() == "admin":
+        raise HTTPException(400, "Логин admin занят")
+    if len(data.password) < 4:
+        raise HTTPException(400, "Пароль — минимум 4 символа")
+    if db.scalar(select(User).where(func.lower(User.login) == data.login.lower())):
+        raise HTTPException(400, "Такой логин уже есть")
+    u = User(login=data.login, name=data.name, role=data.role, active=data.active, pw_hash=hash_pw(data.password))
+    db.add(u)
+    db.commit()
+    return user_dict(u)
+
+
+@app.put("/api/admin/users/{uid}", dependencies=[Depends(admin_only)])
+def edit_user(uid: int, data: UserIn, db: Session = Depends(get_db)):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404)
+    other = db.scalar(select(User).where(func.lower(User.login) == data.login.lower(), User.id != uid))
+    if other or data.login.lower() == "admin":
+        raise HTTPException(400, "Такой логин уже есть")
+    u.login, u.name, u.role, u.active = data.login, data.name, data.role, data.active
+    if data.password:
+        if len(data.password) < 4:
+            raise HTTPException(400, "Пароль — минимум 4 символа")
+        u.pw_hash = hash_pw(data.password)
+    db.commit()
+    return user_dict(u)
+
+
+@app.delete("/api/admin/users/{uid}", dependencies=[Depends(admin_only)])
+def del_user(uid: int, db: Session = Depends(get_db)):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404)
+    db.delete(u)
+    db.commit()
+    return {"ok": True}
+
+
+# ---------- заказы ----------
+def order_items(db, oid):
+    return db.scalars(select(OrderItem).where(OrderItem.order_id == oid).order_by(OrderItem.id)).all()
+
+
+def calc(db, o: Order):
+    sub = sum(i.price * i.qty for i in order_items(db, o.id))
+    pct = float(setting(db, "service", "0") or 0)
+    svc = round(sub * pct / 100)
+    return sub, svc, sub + svc
+
+
+def order_dict(db, o: Order, full=True):
+    sub, svc, tot = calc(db, o) if o.status == "open" else (o.subtotal, o.service, o.total)
+    d = {"id": o.id, "table_no": o.table_no, "guests": o.guests, "waiter_name": o.waiter_name,
+         "status": o.status, "note": o.note or "", "created_at": iso(o.created_at), "closed_at": iso(o.closed_at),
+         "payment": o.payment, "subtotal": sub, "service": svc, "total": tot,
+         "debt_name": o.debt_name, "debt_phone": o.debt_phone, "debt_paid": o.debt_paid or 0,
+         "closed_by": o.closed_by}
+    if full:
+        d["items"] = [{"id": i.id, "item_id": i.item_id, "name": i.name, "price": i.price, "qty": i.qty,
+                       "comment": i.comment, "ticket_id": i.ticket_id} for i in order_items(db, o.id)]
+        d["tickets"] = [{"id": t.id, "status": t.status, "created_at": iso(t.created_at), "done_at": iso(t.done_at)}
+                        for t in db.scalars(select(Ticket).where(Ticket.order_id == o.id).order_by(Ticket.id))]
+    return d
+
+
+@app.get("/api/tables")
+def tables(db: Session = Depends(get_db), me: Me = Depends(staff)):
+    n = int(setting(db, "tables", "15") or 15)
+    opened = db.scalars(select(Order).where(Order.status == "open")).all()
+    by_table = {}
+    for o in opened:
+        sub, svc, tot = calc(db, o)
+        tk = db.scalars(select(Ticket).where(Ticket.order_id == o.id)).all()
+        by_table[o.table_no] = {"order_id": o.id, "guests": o.guests, "total": tot, "waiter_name": o.waiter_name,
+                                "created_at": iso(o.created_at),
+                                "cooking": sum(1 for t in tk if t.status == "new"),
+                                "ready": sum(1 for t in tk if t.status == "done")}
+    return {"count": n, "open": {str(k): v for k, v in by_table.items()}}
+
+
+class OpenIn(BaseModel):
+    table_no: int = Field(ge=1, le=500)
+    guests: int = Field(ge=1, le=200)
+
+
+@app.post("/api/orders")
+def open_order(data: OpenIn, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    ex = db.scalar(select(Order).where(Order.status == "open", Order.table_no == data.table_no))
+    if ex:
+        return order_dict(db, ex)
+    o = Order(table_no=data.table_no, guests=data.guests, waiter_id=me.id, waiter_name=me.name)
+    db.add(o)
+    db.commit()
+    return order_dict(db, o)
+
+
+@app.get("/api/orders/{oid}")
+def get_order(oid: int, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    o = db.get(Order, oid)
+    if not o:
+        raise HTTPException(404, "Заказ не найден")
+    return order_dict(db, o)
+
+
+class OrderPatch(BaseModel):
+    guests: int | None = Field(default=None, ge=1, le=200)
+    table_no: int | None = Field(default=None, ge=1, le=500)
+    note: str | None = None
+
+
+@app.patch("/api/orders/{oid}")
+def patch_order(oid: int, data: OrderPatch, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    o = db.get(Order, oid)
+    if not o or o.status != "open":
+        raise HTTPException(400, "Заказ уже закрыт")
+    if data.table_no and data.table_no != o.table_no:
+        if db.scalar(select(Order).where(Order.status == "open", Order.table_no == data.table_no)):
+            raise HTTPException(400, "Этот стол уже занят")
+        o.table_no = data.table_no
+        for t in db.scalars(select(Ticket).where(Ticket.order_id == o.id)):
+            t.table_no = data.table_no
+    if data.guests:
+        o.guests = data.guests
+    if data.note is not None:
+        o.note = data.note[:500]
+    db.commit()
+    return order_dict(db, o)
+
+
+class SendLine(BaseModel):
+    item_id: int
+    qty: int = Field(ge=1, le=100)
+    comment: str = ""
+
+
+class SendIn(BaseModel):
+    lines: list[SendLine] = Field(min_length=1)
+    note: str = ""
+
+
+@app.post("/api/orders/{oid}/send")
+def send_to_kitchen(oid: int, data: SendIn, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    o = db.get(Order, oid)
+    if not o or o.status != "open":
+        raise HTTPException(400, "Заказ уже закрыт")
+    t = Ticket(order_id=o.id, table_no=o.table_no, waiter_name=me.name, note=data.note[:300])
+    db.add(t)
+    db.flush()
+    for ln in data.lines:
+        it = db.get(Item, ln.item_id)
+        if not it:
+            raise HTTPException(400, "Блюдо не найдено")
+        db.add(OrderItem(order_id=o.id, ticket_id=t.id, item_id=it.id, name=it.name, price=it.price,
+                         qty=ln.qty, comment=ln.comment[:200]))
+    db.commit()
+    return order_dict(db, o)
+
+
+@app.delete("/api/orders/{oid}/items/{line_id}")
+def remove_line(oid: int, line_id: int, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    o = db.get(Order, oid)
+    ln = db.get(OrderItem, line_id)
+    if not o or o.status != "open" or not ln or ln.order_id != oid:
+        raise HTTPException(400, "Нельзя удалить")
+    if ln.qty > 1:
+        ln.qty -= 1
+    else:
+        db.delete(ln)
+    db.commit()
+    return order_dict(db, o)
+
+
+class CloseIn(BaseModel):
+    payment: str = Field(pattern=r"^(cash|card|transfer|debt)$")
+    debt_name: str = ""
+    debt_phone: str = ""
+
+
+@app.post("/api/orders/{oid}/close")
+def close_order(oid: int, data: CloseIn, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    o = db.get(Order, oid)
+    if not o or o.status != "open":
+        raise HTTPException(400, "Заказ уже закрыт")
+    if not order_items(db, o.id):
+        raise HTTPException(400, "В заказе нет блюд — его можно только отменить")
+    if data.payment == "debt" and not data.debt_name.strip():
+        raise HTTPException(400, "Укажите, на кого записать долг")
+    o.subtotal, o.service, o.total = calc(db, o)
+    o.payment = data.payment
+    o.status = "closed"
+    o.closed_at = now()
+    o.closed_by = me.name
+    if data.payment == "debt":
+        o.debt_name, o.debt_phone = data.debt_name.strip()[:150], data.debt_phone.strip()[:50]
+    for t in db.scalars(select(Ticket).where(Ticket.order_id == o.id, Ticket.status == "new")):
+        t.status, t.done_at = "done", now()
+    db.commit()
+    return order_dict(db, o)
+
+
+@app.post("/api/orders/{oid}/cancel")
+def cancel_order(oid: int, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    o = db.get(Order, oid)
+    if not o or o.status != "open":
+        raise HTTPException(400, "Заказ уже закрыт")
+    if order_items(db, o.id) and me.role != "admin":
+        raise HTTPException(403, "Заказ с блюдами может отменить только админ")
+    o.status, o.closed_at, o.closed_by = "cancelled", now(), me.name
+    for t in db.scalars(select(Ticket).where(Ticket.order_id == o.id, Ticket.status == "new")):
+        t.status = "cancelled"
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/orders")
+def list_orders(day: str = "", db: Session = Depends(get_db), me: Me = Depends(staff)):
+    start, end = day_range(day or local_today(), day or local_today())
+    q = select(Order).where(Order.created_at >= start, Order.created_at < end).order_by(Order.id.desc())
+    return [order_dict(db, o, full=True) for o in db.scalars(q)]
+
+
+# ---------- кухня ----------
+@app.get("/api/kitchen")
+def kitchen_list(db: Session = Depends(get_db), me: Me = Depends(kitchen)):
+    since = now() - timedelta(minutes=40)
+    q = select(Ticket).where((Ticket.status == "new") | ((Ticket.status == "done") & (Ticket.done_at >= since)))
+    out = []
+    for t in db.scalars(q.order_by(Ticket.id)):
+        lines = db.scalars(select(OrderItem).where(OrderItem.ticket_id == t.id).order_by(OrderItem.id)).all()
+        o = db.get(Order, t.order_id)
+        out.append({"id": t.id, "table_no": t.table_no, "waiter_name": t.waiter_name, "note": t.note,
+                    "status": t.status, "created_at": iso(t.created_at), "done_at": iso(t.done_at),
+                    "guests": o.guests if o else None,
+                    "lines": [{"name": l.name, "qty": l.qty, "comment": l.comment} for l in lines]})
+    return {"server_time": iso(now()), "tickets": out}
+
+
+@app.post("/api/kitchen/{tid}/done")
+def ticket_done(tid: int, db: Session = Depends(get_db), me: Me = Depends(kitchen)):
+    t = db.get(Ticket, tid)
+    if not t:
+        raise HTTPException(404)
+    t.status, t.done_at = "done", now()
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/kitchen/{tid}/undo")
+def ticket_undo(tid: int, db: Session = Depends(get_db), me: Me = Depends(kitchen)):
+    t = db.get(Ticket, tid)
+    if not t:
+        raise HTTPException(404)
+    t.status, t.done_at = "new", None
+    db.commit()
+    return {"ok": True}
+
+
+# ---------- отчёты и долги ----------
+def local_today():
+    return datetime.now(TZ).strftime("%Y-%m-%d")
+
+
+def day_range(d_from: str, d_to: str):
+    try:
+        a = datetime.strptime(d_from, "%Y-%m-%d")
+        b = datetime.strptime(d_to, "%Y-%m-%d") + timedelta(days=1)
+    except ValueError:
+        raise HTTPException(400, "Дата в формате ГГГГ-ММ-ДД")
+    off = TZ.utcoffset(None)
+    return a - off, b - off  # переводим местные сутки в UTC
+
+
+@app.get("/api/admin/report", dependencies=[Depends(admin_only)])
+def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)):
+    d1, d2 = date_from or local_today(), date_to or date_from or local_today()
+    start, end = day_range(d1, d2)
+    closed = db.scalars(select(Order).where(Order.status == "closed", Order.closed_at >= start,
+                                            Order.closed_at < end)).all()
+    cancelled = db.scalar(select(func.count(Order.id)).where(Order.status == "cancelled",
+                                                             Order.closed_at >= start, Order.closed_at < end))
+    pay = {"cash": 0, "card": 0, "transfer": 0, "debt": 0}
+    waiters, items, days = {}, {}, {}
+    off = TZ.utcoffset(None)
+    for o in closed:
+        pay[o.payment] = pay.get(o.payment, 0) + o.total
+        w = waiters.setdefault(o.waiter_name or "—", {"name": o.waiter_name or "—", "orders": 0, "guests": 0, "total": 0})
+        w["orders"] += 1
+        w["guests"] += o.guests or 0
+        w["total"] += o.total
+        dk = (o.closed_at + off).strftime("%Y-%m-%d")
+        dd = days.setdefault(dk, {"day": dk, "orders": 0, "guests": 0, "total": 0})
+        dd["orders"] += 1
+        dd["guests"] += o.guests or 0
+        dd["total"] += o.total
+        for ln in order_items(db, o.id):
+            k = ln.name
+            it = items.setdefault(k, {"name": k, "qty": 0, "sum": 0})
+            it["qty"] += ln.qty
+            it["sum"] += ln.qty * ln.price
+    total = sum(o.total for o in closed)
+    open_now = db.scalar(select(func.count(Order.id)).where(Order.status == "open"))
+    return {
+        "from": d1, "to": d2,
+        "orders": len(closed), "cancelled": cancelled or 0, "open_now": open_now or 0,
+        "guests": sum(o.guests or 0 for o in closed),
+        "total": total, "service": sum(o.service for o in closed),
+        "avg": round(total / len(closed)) if closed else 0,
+        "payments": pay,
+        "items": sorted(items.values(), key=lambda x: (-x["qty"], x["name"])),
+        "waiters": sorted(waiters.values(), key=lambda x: -x["total"]),
+        "days": sorted(days.values(), key=lambda x: x["day"]),
+        "orders_list": [order_dict(db, o, full=True) for o in sorted(closed, key=lambda x: x.closed_at, reverse=True)],
+    }
+
+
+@app.get("/api/debts")
+def debts(show: str = "open", db: Session = Depends(get_db), me: Me = Depends(staff)):
+    q = select(Order).where(Order.status == "closed", Order.payment == "debt").order_by(Order.closed_at.desc())
+    out = []
+    for o in db.scalars(q):
+        left = o.total - (o.debt_paid or 0)
+        if show == "open" and left <= 0:
+            continue
+        out.append({"id": o.id, "name": o.debt_name, "phone": o.debt_phone, "total": o.total,
+                    "paid": o.debt_paid or 0, "left": max(0, left), "table_no": o.table_no,
+                    "waiter_name": o.waiter_name, "closed_by": o.closed_by,
+                    "date": iso(o.closed_at), "paid_at": iso(o.debt_closed_at)})
+    return out
+
+
+class PayIn(BaseModel):
+    amount: int = Field(gt=0)
+
+
+@app.post("/api/admin/debts/{oid}/pay", dependencies=[Depends(admin_only)])
+def pay_debt(oid: int, data: PayIn, db: Session = Depends(get_db)):
+    o = db.get(Order, oid)
+    if not o or o.payment != "debt":
+        raise HTTPException(404)
+    o.debt_paid = min(o.total, (o.debt_paid or 0) + data.amount)
+    if o.debt_paid >= o.total:
+        o.debt_closed_at = now()
+    db.commit()
+    return {"ok": True, "left": o.total - o.debt_paid}
+
+
 # ---------- страницы ----------
+def page(name):
+    return FileResponse(STATIC / name, headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    return page("login.html")
+
+
+@app.get("/waiter")
+def waiter_page():
+    return page("waiter.html")
+
+
+@app.get("/kitchen")
+def kitchen_page():
+    return page("kitchen.html")
 
 
 @app.get("/admin")
-def admin():
-    return FileResponse(STATIC / "admin.html", headers={"Cache-Control": "no-cache"})
+def admin_page():
+    return page("admin.html")
+
+
+@app.get("/manifest.json")
+def manifest():
+    return JSONResponse({"name": "Chinor", "short_name": "Chinor", "start_url": "/", "display": "standalone",
+                         "background_color": "#ffffff", "theme_color": "#3a8a1c",
+                         "icons": [{"src": "/static/logo.jpg", "sizes": "1000x750", "type": "image/jpeg"}]})
 
 
 @app.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "db": "postgres" if DB_URL.startswith("postgresql") else "sqlite"}

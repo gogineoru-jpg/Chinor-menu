@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14200f">
+<title>Chinor — кухня</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#10180c;--card:#1b2915;--line:#2c4022;--ink:#f3fbe9;--soft:#a9c0a0;--g:#4fae2a;--gold:#f5a623;--red:#e5483f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 Manrope,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.top{display:flex;align-items:center;gap:14px;padding:12px 18px;background:#0b1208;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top img{width:56px;height:42px;border-radius:8px;object-fit:cover}
+.top h1{font:800 22px Unbounded,sans-serif;margin:0;flex:1}
+.top .clock{font:700 26px Unbounded,sans-serif;font-variant-numeric:tabular-nums}
+.net{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:15px;padding:6px 12px;border-radius:99px;background:#1f3a14;color:#9be07a}
+.net i{width:10px;height:10px;border-radius:50%;background:#5dff7a}
+.net.off{background:#4a1512;color:#ffb3ad}.net.off i{background:var(--red)}
+.tbtn{height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:none;font-weight:800;font-size:15px}
+.count{font:800 18px Unbounded,sans-serif;color:var(--gold)}
+main{padding:16px 18px 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
+.tk{background:var(--card);border:2px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.tk.fresh{border-color:var(--gold);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #f5a62300}50%{box-shadow:0 0 0 10px #f5a62366}}
+.tk.late .hd{background:#5a1a14}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 16px;background:#24381b}
+.hd .tb{font:800 34px/1 Unbounded,sans-serif}
+.hd .tb small{font:700 16px Manrope,sans-serif;color:var(--soft);display:block;margin-top:6px}
+.hd .age{font:800 22px Unbounded,sans-serif;white-space:nowrap;text-align:right}
+.hd .age small{display:block;font:600 14px Manrope,sans-serif;color:var(--soft)}
+.ls{padding:8px 16px 4px;flex:1}
+.l{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line);font-size:22px;font-weight:800;line-height:1.25}
+.l:last-child{border-bottom:0}
+.l .q{min-width:2.4em;color:var(--gold);font-family:Unbounded,sans-serif}
+.l small{display:block;font-size:16px;font-weight:600;color:#ffd38a}
+.note{margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:#4a3510;color:#ffe2a8;font-weight:800;font-size:18px}
+.done{margin:14px 16px 16px;height:64px;border:0;border-radius:16px;background:var(--g);color:#fff;font:800 22px Unbounded,sans-serif}
+.done:active{transform:scale(.98)}
+h2{font:800 18px Unbounded,sans-serif;color:var(--soft);margin:28px 0 12px}
+.old{display:flex;flex-wrap:wrap;gap:10px}
+.old .o{display:flex;align-items:center;gap:10px;background:#141f10;border:1px solid var(--line);border-radius:14px;padding:8px 12px;color:var(--soft);font-weight:700}
+.old .o b{color:var(--ink);font-family:Unbounded,sans-serif}
+.old button{height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:none;font-weight:800;font-size:14px}
+.empty{color:var(--soft);text-align:center;padding:80px 0;font-size:22px}
+.start{position:fixed;inset:0;z-index:50;background:#0b1208f2;display:grid;place-items:center;text-align:center;padding:20px}
+.start div{max-width:520px}
+.start img{width:220px;border-radius:20px}
+.start h2{color:var(--ink);font-size:26px;margin:20px 0 8px}
+.start p{color:var(--soft);margin:0 0 20px}
+.start button{height:72px;padding:0 36px;border:0;border-radius:18px;background:var(--gold);color:#2a1a00;font:800 22px Unbounded,sans-serif}
+.flash{position:fixed;inset:0;z-index:40;pointer-events:none;background:var(--gold);opacity:0}
+.flash.go{animation:fl 1.2s ease-out 2}
+@keyframes fl{0%{opacity:.55}100%{opacity:0}}
+.hide{display:none!important}
+@media(max-width:700px){.top h1{font-size:16px}.top .clock{font-size:18px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="start" id="start"><div>
+  <img src="/static/logo.jpg?v=2" alt="Chinor">
+  <h2>Экран кухни</h2>
+  <p>Нажмите кнопку, чтобы включить звук уведомлений. Экран не будет гаснуть, пока страница открыта.</p>
+  <button id="go">Включить звук и начать</button>
+</div></div>
+<div class="flash" id="flash"></div>
+
+<header class="top">
+  <img src="/static/logo.jpg?v=2" alt="">
+  <h1>Кухня <span class="count" id="cnt"></span></h1>
+  <span class="net" id="net"><i></i>Онлайн</span>
+  <button class="tbtn" id="test">🔊 Проверить звук</button>
+  <button class="tbtn" id="fs">⛶</button>
+  <span class="clock" id="clock"></span>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+  <h2 id="oldH" class="hide">Готово за последние 40 минут</h2>
+  <div class="old" id="old"></div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const token=localStorage.getItem("chinorToken"),role=localStorage.getItem("chinorRole");
+if(!token||!["kitchen","admin","waiter"].includes(role))location.replace("/");
+let known=null,unseen=new Set(),actx=null,lock=null,list=[],skew=0;
+
+/* громкий звук: серия резких сигналов + голос */
+function alarm(tables){
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==="suspended")actx.resume();
+    const t0=actx.currentTime,comp=actx.createDynamicsCompressor();comp.connect(actx.destination);
+    for(let r=0;r<3;r++)for(let i=0;i<3;i++){
+      const at=t0+r*1.0+i*.22,o=actx.createOscillator(),g=actx.createGain();
+      o.type="square";o.frequency.setValueAtTime(i%2?1320:990,at);
+      o.connect(g);g.connect(comp);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(1,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+.19);
+      o.start(at);o.stop(at+.2);
+    }
+  }catch(e){}
+  if(tables&&tables.length&&"speechSynthesis" in window){
+    setTimeout(()=>{try{const u=new SpeechSynthesisUtterance("Новый заказ. Стол "+tables.join(", "));u.lang="ru-RU";u.volume=1;u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},3100);
+  }
+  const f=$("flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+  if(navigator.vibrate)navigator.vibrate([400,150,400,150,400]);
+}
+async function wake(){try{if("wakeLock" in navigator){lock=await navigator.wakeLock.request("screen")}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")wake()});
+
+$("go").onclick=()=>{actx=new (window.AudioContext||window.webkitAudioContext)();alarm();wake();$("start").classList.add("hide");try{document.documentElement.requestFullscreen?.()}catch(e){}};
+$("test").onclick=()=>alarm(["тест"]);
+$("fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+
+const mins=s=>Math.max(0,Math.floor((Date.now()+skew-new Date(s).getTime())/60000));
+const hm=s=>new Date(s).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+function render(){
+  const act=list.filter(t=>t.status==="new"),old=list.filter(t=>t.status==="done").reverse();
+  $("cnt").textContent=act.length?"· "+act.length:"";
+  document.title=(act.length?`(${act.length}) `:"")+"Chinor — кухня";
+  $("grid").innerHTML=act.length?act.map(t=>{const m=mins(t.created_at);return `<article class="tk${unseen.has(t.id)?" fresh":""}${m>=20?" late":""}" data-seen="${t.id}">
+    <div class="hd"><div class="tb">Стол ${t.table_no}<small>${esc(t.waiter_name)}${t.guests?" · гостей: "+t.guests:""}</small></div><div class="age">${m} мин<small>${hm(t.created_at)}</small></div></div>
+    <div class="ls">${t.lines.map(l=>`<div class="l"><span class="q">${l.qty}×</span><span>${esc(l.name)}${l.comment?`<small>${esc(l.comment)}</small>`:""}</span></div>`).join("")}</div>
+    ${t.note?`<div class="note">⚠ ${esc(t.note)}</div>`:""}
+    <button class="done" data-done="${t.id}">Готово ✓</button></article>`}).join(""):`<p class="empty">Новых заказов нет</p>`;
+  $("oldH").classList.toggle("hide",!old.length);
+  $("old").innerHTML=old.map(t=>`<div class="o"><b>Стол ${t.table_no}</b>${t.lines.map(l=>l.qty+"× "+esc(l.name)).join(", ").slice(0,80)} · ${hm(t.done_at)}<button data-undo="${t.id}">Вернуть</button></div>`).join("");
+}
+async function api(path,opt={}){
+  const r=await fetch(path,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+token}});
+  if(r.status===401){localStorage.removeItem("chinorToken");location.replace("/");throw new Error("401")}
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+async function poll(){
+  try{
+    const d=await api("/api/kitchen");
+    skew=new Date(d.server_time).getTime()-Date.now();
+    list=d.tickets;
+    const ids=new Set(list.filter(t=>t.status==="new").map(t=>t.id));
+    if(known===null){known=ids}
+    else{const fresh=list.filter(t=>t.status==="new"&&!known.has(t.id));
+      if(fresh.length){fresh.forEach(t=>unseen.add(t.id));alarm([...new Set(fresh.map(t=>t.table_no))])}
+      known=ids}
+    for(const id of [...unseen])if(!ids.has(id))unseen.delete(id);
+    $("net").className="net";$("net").innerHTML="<i></i>Онлайн";
+    render();
+  }catch(e){if(e.message!=="401"){$("net").className="net off";$("net").innerHTML="<i></i>Нет связи"}}
+}
+document.addEventListener("click",async e=>{
+  const s=e.target.closest("[data-seen]");if(s&&unseen.delete(+s.dataset.seen))render();
+  const d=e.target.closest("[data-done]"),u=e.target.closest("[data-undo]");
+  try{
+    if(d){d.disabled=true;await api(`/api/kitchen/${d.dataset.done}/done`,{method:"POST"});await poll()}
+    if(u){await api(`/api/kitchen/${u.dataset.undo}/undo`,{method:"POST"});known.add(+u.dataset.undo);await poll()}
+  }catch(err){}
+});
+// напоминание каждые 20 секунд, пока новый заказ никто не тронул
+setInterval(()=>{if(unseen.size){const t=list.filter(x=>unseen.has(x.id)).map(x=>x.table_no);alarm([...new Set(t)])}},20000);
+setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}),1000);
+setInterval(render,30000);
+setInterval(poll,3000);poll();
+}
+</script>
+</body>
+</html>
