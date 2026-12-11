@@ -735,6 +735,8 @@ def send_to_kitchen(oid: int, data: SendIn, db: Session = Depends(get_db), me: M
 
 @app.delete("/api/orders/{oid}/items/{line_id}")
 def remove_line(oid: int, line_id: int, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    if me.role != "admin":
+        raise HTTPException(403, "Удалять блюда из заказа может только админ")
     o = db.get(Order, oid)
     ln = db.get(OrderItem, line_id)
     if not o or o.status != "open" or not ln or ln.order_id != oid:

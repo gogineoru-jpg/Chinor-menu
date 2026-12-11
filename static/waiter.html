@@ -230,6 +230,7 @@ const fmt=n=>Number(n||0).toLocaleString("ru-RU").replace(/ /g," ")+" сум";
 const tm=s=>s?new Date(s).toLocaleTimeString(I18N.loc(),{hour:"2-digit",minute:"2-digit"}):"";
 const token=localStorage.getItem("chinorToken"),role=localStorage.getItem("chinorRole");
 if(!token||!["waiter","admin"].includes(role))location.replace("/");
+const IS_ADMIN=role==="admin";
 $("lsw").innerHTML=I18N.switcher();
 $("who").textContent=localStorage.getItem("chinorName")||"Официант";
 let MENU={categories:[],items:[],settings:{}},TABLES={count:0,open:{}},ORDER=null,cart={},mcat="",readySeen={};
@@ -303,11 +304,15 @@ function renderOrder(){
     $("oItems").innerHTML=o.tickets.map((t,i)=>{
       const ls=o.items.filter(x=>x.ticket_id===t.id);if(!ls.length)return "";
       return `<div class="tk"><div class="st ${t.status}">${i+1}-я подача · ${tm(t.created_at)} · ${ST[t.status]||t.status}</div>`+
-        ls.map(l=>`<div class="ln"><span><b>${l.qty} × ${esc(l.name)}</b><small>${fmt(l.price)} за шт.${l.comment?" · "+esc(l.comment):""}</small></span><span class="p">${fmt(l.qty*l.price)}</span><button class="rm" data-rm="${l.id}" aria-label="Убрать одну порцию">−</button></div>`).join("")+`</div>`}).join("");
+        ls.map(l=>`<div class="ln"><span><b>${l.qty} × ${esc(l.name)}</b><small>${fmt(l.price)} за шт.${l.comment?" · "+esc(l.comment):""}</small></span><span class="p">${fmt(l.qty*l.price)}</span>${IS_ADMIN?`<button class="rm" data-rm="${l.id}" aria-label="Убрать одну порцию">−</button>`:"<span></span>"}</div>`).join("")+`</div>`}).join("");
   }
   const pct=parseFloat(MENU.settings.service||0);
   $("oTot").innerHTML=`<div><span>Блюда</span><span>${fmt(o.subtotal)}</span></div>${o.service?`<div><span>Обслуживание ${pct}%</span><span>${fmt(o.service)}</span></div>`:""}<div class="big"><span>Итого</span><span>${fmt(o.total)}</span></div>`;
   $("bClose").disabled=!o.items.length;
+  // официант может только освободить пустой стол; удалять блюда и заказы с блюдами — только админ
+  $("bCancel").classList.toggle("hide",!!o.items.length&&!IS_ADMIN);
+  $("bCancel").textContent=T(o.items.length?"Отменить заказ (админ)":"Освободить стол");
+  $("bMove").style.gridColumn=$("bCancel").classList.contains("hide")?"1/-1":"";
 }
 $("oItems").onclick=async e=>{const b=e.target.closest("[data-rm]");if(!b)return;
   if(!ask("Убрать одну порцию из заказа?"))return;
