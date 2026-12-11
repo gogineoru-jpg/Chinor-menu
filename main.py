@@ -13,6 +13,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Depends, UploadFile, File
 from fastapi.responses import FileResponse, Response, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import (create_engine, Column, Integer, String, Text, Boolean,
                         LargeBinary, ForeignKey, select, delete, func)
@@ -128,6 +129,7 @@ def init_db():
 
 
 app = FastAPI(title="Cafe menu")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 @app.on_event("startup")
