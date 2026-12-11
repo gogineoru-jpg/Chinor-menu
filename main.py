@@ -6,7 +6,7 @@ FastAPI, база через SQLAlchemy (PostgreSQL на Render или SQLite л
 Переменные окружения:
   DATABASE_URL    — строка подключения к PostgreSQL (если нет — локальный файл menu.db)
   ADMIN_PASSWORD  — пароль для входа в админку (обязательно задать!)
-  SECRET_KEY      — любая длинная случайная строка для подписи входа
+  SECRET_KEY      — необязательно; если не задан, вычисляется из пароля и адреса базы
 """
 import os, time, hmac, hashlib
 from pathlib import Path
@@ -23,7 +23,8 @@ DB_URL = os.getenv("DATABASE_URL", "sqlite:///./menu.db")
 if DB_URL.startswith("postgres://"):
     DB_URL = DB_URL.replace("postgres://", "postgresql://", 1)
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
-SECRET_KEY = os.getenv("SECRET_KEY", "change-me-please")
+SECRET_KEY = os.getenv("SECRET_KEY") or hashlib.sha256(
+    ("chinor-menu|" + ADMIN_PASSWORD + "|" + DB_URL).encode()).hexdigest()
 TOKEN_HOURS = 24 * 7
 MAX_PHOTO = 3 * 1024 * 1024  # 3 МБ
 STATIC = Path(__file__).parent / "static"

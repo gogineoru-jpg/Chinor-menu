@@ -25,7 +25,6 @@ static/admin.html  админка
    - Start Command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
 4. В **Environment** добавьте переменные:
    - `ADMIN_PASSWORD` — пароль для админки
-   - `SECRET_KEY` — любая длинная случайная строка
    - `DATABASE_URL` — строка подключения из шага 2
 5. После деплоя откройте `https://ВАШ-АДРЕС.onrender.com/admin` и войдите.
 

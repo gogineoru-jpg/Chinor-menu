@@ -8,7 +8,5 @@ services:
     envVars:
       - key: ADMIN_PASSWORD
         sync: false
-      - key: SECRET_KEY
-        generateValue: true
       - key: DATABASE_URL
         sync: false
