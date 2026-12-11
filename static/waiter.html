@@ -21,7 +21,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .top .t{flex:1;line-height:1.15}
 .top .t b{display:block;font:700 16px Unbounded,sans-serif}
 .top .t small{opacity:.85;white-space:nowrap}
-@media(max-width:420px){.top{gap:6px}.top img{display:none}.top button{padding:0 9px}.top .lang-sw button{min-width:36px;padding:0 6px}}
+@media(max-width:420px){.top{gap:5px}.top img{display:none}.top .t small{display:none}.top button{padding:0 8px;font-size:13px}.top .lang-sw button{min-width:36px;padding:0 6px}}
 .top button{height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #ffffff60;background:none;color:#fff;font-weight:800;font-size:14px}
 .wrap{max-width:900px;margin:0 auto;padding:14px}
 h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
@@ -77,6 +77,40 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .ft .bd .rd{background:#fff;color:var(--g2)}
 .ft.ready{animation:rdy 1.2s ease-in-out infinite}
 @keyframes rdy{50%{box-shadow:0 0 0 6px #ffffffaa,0 4px 12px #24600f55}}
+/* бронь на карте */
+.ft .rs{position:absolute;left:4px;bottom:4px;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:#6b3fa0;color:#fff;white-space:nowrap}
+.ft.resv{box-shadow:0 0 0 3px #b99be0,0 0 0 6px #6b3fa055}
+.ft.room.resv{box-shadow:inset 0 0 0 4px #6b3fa0}
+/* бронирование */
+.rnav{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.rnav input{flex:1;font:inherit;font-size:17px;height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;background:#fff}
+.rtitle{font-weight:800;color:var(--g2);margin:8px 0}
+.rt{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.rt .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rt .h b{font:700 16px Unbounded,sans-serif}
+.rt .h small{color:var(--soft)}
+.tl{position:relative;height:22px;border-radius:8px;background:var(--lime);margin:8px 0 4px;overflow:hidden}
+.tl i{position:absolute;top:0;bottom:0;background:#6b3fa0;border-radius:6px;opacity:.85}
+.tl i.arr{background:var(--g)}
+.tl .now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--red)}
+.tlh{display:flex;justify-content:space-between;font-size:11px;color:var(--soft)}
+.rv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:8px 0;border-top:1px dashed var(--line);align-items:start}
+.rv .tm{font:700 15px Unbounded,sans-serif;color:#6b3fa0;white-space:nowrap}
+.rv.arrived .tm{color:var(--g)}
+.rv.cancelled{opacity:.5}.rv.cancelled .tm{text-decoration:line-through}
+.rv .who b{display:block}
+.rv .who small{color:var(--soft)}
+.rv .ra{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.rv .ra button{height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:14px}
+.rv .ra .go{background:var(--g);border-color:var(--g);color:#fff}
+.rv .ra .no{color:var(--red)}
+.st2{font-size:12px;font-weight:800;padding:1px 8px;border-radius:99px;background:var(--lime);color:var(--g2);margin-left:6px}
+.st2.cancelled{background:#fdecea;color:var(--red)}
+.soon{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.soon:last-child{border-bottom:0}
+.soon b{white-space:nowrap}
+.pn select{width:100%;font:inherit;font-size:17px;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;background:#fff}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 /* заказ */
 .ohead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .ohead h2{margin:0;flex:1}
@@ -177,6 +211,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
   <img src="/static/logo.jpg?v=3" alt="">
   <div class="t"><b id="who">Официант</b><small id="clock"></small></div>
   <span id="lsw"></span>
+  <button id="bRes">Бронь</button>
   <button id="bDebts">Долги</button>
   <button id="bOut">Выйти</button>
 </header>
@@ -198,6 +233,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
   </div>
   <div class="box" id="oItems"></div>
   <div class="box"><div class="tot" id="oTot"></div></div>
+  <p class="warn hide" id="oNote" style="background:#efe7fa;color:#4a2a78"></p>
   <p class="warn hide" id="notMine"></p>
   <div class="acts">
     <button class="btn pri full" id="bAdd">+ Добавить блюда</button>
@@ -208,6 +244,15 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 </main>
 
 <!-- долги -->
+<main class="wrap hide" id="vRes">
+  <div class="ohead"><button class="x" id="back3" aria-label="Назад">←</button><h2>Бронирование</h2><button class="btn pri" id="rAdd">+ Бронь</button></div>
+  <div class="rnav"><button class="x" id="rPrev" aria-label="Предыдущий день">◀</button><input type="date" id="rDay" aria-label="Дата"><button class="x" id="rNext" aria-label="Следующий день">▶</button><button class="btn" id="rToday">Сегодня</button></div>
+  <p class="rtitle" id="rTitle"></p>
+  <div id="rList"></div>
+  <h2 style="font-size:16px;margin:22px 0 8px">Ближайшие брони</h2>
+  <div class="box" id="rSoon"></div>
+</main>
+
 <main class="wrap hide" id="vDebts">
   <div class="ohead"><button class="x" id="back2" aria-label="Назад">←</button><h2>Долги</h2></div>
   <div class="box" id="debts"></div>
@@ -261,7 +306,7 @@ document.addEventListener("click",e=>{if(e.target.id==="readyOk")$("readyBar").c
 $("bOut").onclick=()=>{localStorage.removeItem("chinorToken");location.replace("/")};
 setInterval(()=>$("clock").textContent=new Date().toLocaleString(I18N.loc(),{weekday:"short",hour:"2-digit",minute:"2-digit"}),1000);
 
-function show(v){["vTables","vOrder","vDebts"].forEach(x=>$(x).classList.toggle("hide",x!==v));window.scrollTo(0,0)}
+function show(v){["vTables","vOrder","vDebts","vRes"].forEach(x=>$(x).classList.toggle("hide",x!==v));window.scrollTo(0,0)}
 
 /* звук «готово» */
 let actx=null;
@@ -300,15 +345,27 @@ async function loadTables(){
       +F.doors.map(d=>`<div class="door" style="left:${P(d.x,F.w)};top:${P(d.y,F.h)};width:${P(d.w,F.w)};height:${P(d.h,F.h)}"></div>`).join("");
     h+=F.tables.map(t=>{
       const o=TABLES.open[t.no],room=t.kind==="cabin"||t.kind==="vip";
-      const cls=["ft",room?"room":"",t.kind==="vip"?"vip":"",o?"busy":"",o&&o.ready&&!o.cooking?"ready":""].join(" ");
+      const rv=nextRes(t.no),soonR=rv&&resSoon(rv);
+      const cls=["ft",room?"room":"",t.kind==="vip"?"vip":"",o?"busy":"",o&&o.ready&&!o.cooking?"ready":"",soonR?"resv":""].join(" ");
       const badges=o?`<span class="bd">${o.cooking?`<span class="ck">${o.cooking}</span>`:""}${o.ready?`<span class="rd">✓${o.ready}</span>`:""}</span>`:"";
       const info=o?`<span class="m">👥${o.guests} · ${Math.round(o.total/1000)}к</span>`:`<span class="s">${t.seats} мест</span>`;
-      return `<button class="${cls}" data-t="${t.no}" aria-label="${esc(t.name)}${o?", занят":", свободен"}" style="left:${P(t.x,F.w)};top:${P(t.y,F.h)};width:${P(t.w,F.w)};height:${P(t.h,F.h)}">${badges}<span class="n">${esc(room?t.name.replace("-кабинка",""):t.short)}</span>${room?`<span class="tbl"></span>`:""}${info}${o?`<span class="s">${esc(o.waiter_name)}</span>`:""}</button>`;
+      return `<button class="${cls}" data-t="${t.no}" aria-label="${esc(t.name)}${o?", занят":", свободен"}" style="left:${P(t.x,F.w)};top:${P(t.y,F.h)};width:${P(t.w,F.w)};height:${P(t.h,F.h)}">${badges}<span class="n">${esc(room?t.name.replace("-кабинка",""):t.short)}</span>${room?`<span class="tbl"></span>`:""}${info}${o?`<span class="s">${esc(o.waiter_name)}</span>`:""}${rv?`<span class="rs">🕒 ${rv.time_from}</span>`:""}</button>`;
     }).join("");
     $("tables").innerHTML=h;
   }catch(e){toast(e.message)}
 }
-$("tables").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;const n=+b.dataset.t,o=TABLES.open[n];o?openOrder(o.order_id):askGuests(n)};
+const hm2m=t=>{const [h,m]=t.split(":").map(Number);return h*60+m};
+function nowMin(){const n=(TABLES.now||"00:00");return hm2m(n)}
+// ближайшая сегодняшняя бронь стола, которая ещё не закончилась
+function nextRes(no){const list=(TABLES.res||{})[no]||[],n=nowMin();
+  return list.find(r=>{let a=hm2m(r.time_from),b=hm2m(r.time_to);if(b<=a)b+=1440;return b>n})}
+// бронь скоро (за 2 часа) или уже идёт
+function resSoon(r){const n=nowMin(),a=hm2m(r.time_from);return a-n<=120}
+$("tables").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;const n=+b.dataset.t,o=TABLES.open[n];
+  if(o){openOrder(o.order_id);return}
+  const rv=nextRes(n);
+  if(rv&&resSoon(rv)&&!ask(`${T("Этот стол забронирован")}: ${rv.time_from}–${rv.time_to}, ${rv.name} (${rv.guests} ${T("чел.")}). ${T("Всё равно открыть?")}`))return;
+  askGuests(n)};
 
 function dlg(html){$("pn").innerHTML=html;$("dlg").classList.remove("hide")}
 function closeDlg(){$("dlg").classList.add("hide")}
@@ -437,6 +494,70 @@ $("mSend").onclick=async()=>{$("mSend").disabled=true;
   try{ORDER=await api(`/api/orders/${ORDER.id}/send`,{method:"POST",body:JSON.stringify({lines:Object.entries(cart).map(([id,q])=>({item_id:+id,qty:q})),note:$("mNote").value.trim()})});
     cart={};$("menuSheet").classList.add("hide");renderOrder();toast("Заказ отправлен на кухню ✓")}
   catch(e){toast(e.message);$("mSend").disabled=false}};
+
+/* бронирование */
+const ymdL=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+let RDAY=ymdL(new Date()),RLIST=[];
+const RST={active:"",arrived:"Пришли",cancelled:"Отменена"};
+function shiftDay(d){const x=new Date(RDAY+"T12:00");x.setDate(x.getDate()+d);RDAY=ymdL(x);loadRes()}
+$("bRes").onclick=()=>{show("vRes");loadRes()};
+$("back3").onclick=()=>{show("vTables");loadTables()};
+$("rPrev").onclick=()=>shiftDay(-1);$("rNext").onclick=()=>shiftDay(1);
+$("rToday").onclick=()=>{RDAY=ymdL(new Date());loadRes()};
+$("rDay").onchange=()=>{if($("rDay").value){RDAY=$("rDay").value;loadRes()}};
+async function loadRes(){
+  $("rDay").value=RDAY;
+  $("rTitle").textContent=new Date(RDAY+"T12:00").toLocaleDateString(I18N.loc(),{weekday:"long",day:"numeric",month:"long"});
+  try{
+    RLIST=await api("/api/reservations?date_from="+RDAY+"&date_to="+RDAY);
+    const S=8*60,E=24*60,pos=m=>Math.max(0,Math.min(100,(m-S)/(E-S)*100));
+    const isToday=RDAY===ymdL(new Date()),nm=isToday?nowMin():-1;
+    $("rList").innerHTML=window.FLOOR.tables.map(t=>{
+      const rs=RLIST.filter(r=>r.table_no===t.no);
+      const bars=rs.filter(r=>r.status!=="cancelled").map(r=>{let a=hm2m(r.time_from),b=hm2m(r.time_to);if(b<=a)b=E;return `<i class="${r.status==="arrived"?"arr":""}" style="left:${pos(a)}%;width:${Math.max(1.5,pos(b)-pos(a))}%"></i>`}).join("");
+      return `<div class="rt"><div class="h"><b>${esc(t.name)}</b><small>${t.seats} мест</small></div>
+        <div class="tl">${bars}${nm>=S?`<span class="now" style="left:${pos(nm)}%"></span>`:""}</div><div class="tlh"><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span><span>24:00</span></div>
+        ${rs.length?rs.map(r=>`<div class="rv ${r.status}"><span class="tm">${r.time_from}–${r.time_to}</span><span class="who"><b>${esc(r.name)}${r.status!=="active"?`<span class="st2 ${r.status}">${RST[r.status]}</span>`:""}</b><small>👥 ${r.guests}${r.phone?" · "+esc(r.phone):""}${r.prepay?" · "+T("предоплата")+" "+fmt(r.prepay):""}${r.note?" · "+esc(r.note):""} · ${esc(r.created_by)}</small></span>
+          ${r.status==="active"?`<div class="ra">${isToday?`<button class="go" data-rgo="${r.id}">Гости пришли — открыть стол</button>`:""}<button data-redit="${r.id}">Изменить</button><button class="no" data-rcancel="${r.id}">Отменить бронь</button></div>`:IS_ADMIN?`<div class="ra"><button class="no" data-rdel="${r.id}">Удалить</button></div>`:""}</div>`).join(""):`<p style="margin:4px 0 0;color:var(--soft);font-size:14px">Свободен весь день</p>`}</div>`}).join("");
+    const to=new Date();to.setDate(to.getDate()+60);
+    const soon=(await api("/api/reservations?date_from="+ymdL(new Date())+"&date_to="+ymdL(to))).filter(r=>r.status==="active");
+    $("rSoon").innerHTML=soon.length?soon.map(r=>`<div class="soon"><b>${new Date(r.day+"T12:00").toLocaleDateString(I18N.loc(),{day:"numeric",month:"short"})} ${r.time_from}</b><span>${esc(tableName(r.table_no))} · ${esc(r.name)} · 👥 ${r.guests}</span></div>`).join(""):`<p class="empty">Броней нет</p>`;
+  }catch(e){toast(e.message)}
+}
+function resForm(r){
+  const tOpts=window.FLOOR.tables.map(t=>`<option value="${t.no}">${esc(t.name)} · ${t.seats} мест</option>`).join("");
+  dlg(`<h3>${r?"Изменить бронь":"Новая бронь"}</h3>
+    <label for="fT">Стол</label><select id="fT">${tOpts}</select>
+    <label for="fD">Дата</label><input id="fD" type="date">
+    <div class="g2"><div><label for="fA">С</label><input id="fA" type="time"></div><div><label for="fB">До</label><input id="fB" type="time"></div></div>
+    <label for="fN">Имя гостя</label><input id="fN" maxlength="150" placeholder="Имя">
+    <label for="fP">Телефон</label><input id="fP" type="tel" placeholder="+998 __ ___-__-__">
+    <div class="g2"><div><label for="fG">Гостей</label><input id="fG" type="number" min="1" inputmode="numeric"></div><div><label for="fM">Предоплата, сум</label><input id="fM" type="number" min="0" step="10000" inputmode="numeric" placeholder="0"></div></div>
+    <label for="fC">Комментарий</label><input id="fC" maxlength="300" placeholder="Например: день рождения, торт свой">
+    <div class="row2"><button class="btn" id="fX">Отмена</button><button class="btn pri" id="fS">Сохранить</button></div><div class="msg" id="fMsg"></div>`);
+  $("fT").value=r?r.table_no:(window.FLOOR.tables[0].no);$("fD").value=r?r.day:RDAY;$("fA").value=r?r.time_from:"18:00";$("fB").value=r?r.time_to:"21:00";
+  $("fN").value=r?r.name:"";$("fP").value=r?r.phone:"";$("fG").value=r?r.guests:2;$("fM").value=r&&r.prepay?r.prepay:"";$("fC").value=r?r.note:"";
+  $("fX").onclick=closeDlg;
+  $("fS").onclick=async()=>{const body={table_no:+$("fT").value,day:$("fD").value,time_from:$("fA").value,time_to:$("fB").value,name:$("fN").value.trim(),phone:$("fP").value.trim(),guests:Math.max(1,parseInt($("fG").value)||1),prepay:Math.max(0,parseInt($("fM").value)||0),note:$("fC").value.trim()};
+    if(!body.name){$("fMsg").textContent=T("Впишите имя гостя");return}
+    if(!body.day||!body.time_from||!body.time_to){$("fMsg").textContent=T("Укажите дату и время");return}
+    try{await api(r?"/api/reservations/"+r.id:"/api/reservations",{method:r?"PUT":"POST",body:JSON.stringify(body)});closeDlg();RDAY=body.day;toast(T("Бронь сохранена"));loadRes();loadTables()}catch(e){$("fMsg").textContent=e.message}};
+}
+$("rAdd").onclick=()=>resForm(null);
+$("rList").onclick=async e=>{
+  const ed=e.target.closest("[data-redit]"),cn=e.target.closest("[data-rcancel]"),go=e.target.closest("[data-rgo]"),dl=e.target.closest("[data-rdel]");
+  const find=id=>RLIST.find(x=>x.id==id);
+  try{
+    if(ed)resForm(find(ed.dataset.redit));
+    if(cn){if(!ask("Отменить бронь?"))return;await api(`/api/reservations/${cn.dataset.rcancel}/status`,{method:"POST",body:JSON.stringify({status:"cancelled"})});loadRes();loadTables()}
+    if(dl){if(!ask("Удалить бронь навсегда?"))return;await api(`/api/reservations/${dl.dataset.rdel}`,{method:"DELETE"});loadRes()}
+    if(go){const r=find(go.dataset.rgo);await api(`/api/reservations/${r.id}/status`,{method:"POST",body:JSON.stringify({status:"arrived"})});
+      if(TABLES.open[r.table_no]){toast(T("Этот стол уже занят"));loadRes();return}
+      ORDER=await api("/api/orders",{method:"POST",body:JSON.stringify({table_no:r.table_no,guests:r.guests})});
+      if(r.note||r.prepay)ORDER=await api("/api/orders/"+ORDER.id,{method:"PATCH",body:JSON.stringify({note:(r.prepay?T("Предоплата")+": "+fmt(r.prepay)+". ":"")+(r.note||"")})});
+      show("vOrder");renderOrder();openMenu()}
+  }catch(err){toast(err.message)}
+};
 
 /* долги */
 $("bDebts").onclick=async()=>{show("vDebts");$("debts").innerHTML=`<p class="empty">Загрузка…</p>`;

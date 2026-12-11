@@ -175,6 +175,23 @@ class PayEntry(Base):
     created_at = Column(DateTime, default=now)
 
 
+class Reservation(Base):
+    __tablename__ = "reservations"
+    id = Column(Integer, primary_key=True)
+    table_no = Column(Integer, nullable=False)
+    day = Column(String(10), nullable=False)        # ГГГГ-ММ-ДД
+    time_from = Column(String(5), nullable=False)   # ЧЧ:ММ
+    time_to = Column(String(5), nullable=False)
+    name = Column(String(150), nullable=False)
+    phone = Column(String(50), default="")
+    guests = Column(Integer, default=1)
+    prepay = Column(Integer, default=0)
+    note = Column(String(300), default="")
+    status = Column(String(20), default="active")   # active / arrived / cancelled
+    created_by = Column(String(100), default="")
+    created_at = Column(DateTime, default=now)
+
+
 DEFAULT_SETTINGS = {
     "name": "Chinor Milliy taomlari",
     "subtitle": "Национальная узбекская кухня",
@@ -673,7 +690,13 @@ def tables(db: Session = Depends(get_db), me: Me = Depends(staff)):
                                 "created_at": iso(o.created_at),
                                 "cooking": sum(1 for t in tk if t.status == "new"),
                                 "ready": sum(1 for t in tk if t.status == "done")}
-    return {"count": n, "open": {str(k): v for k, v in by_table.items()}}
+    today = local_today()
+    res = {}
+    for r in db.scalars(select(Reservation).where(Reservation.day == today, Reservation.status == "active")
+                        .order_by(Reservation.time_from)):
+        res.setdefault(str(r.table_no), []).append(res_dict(r))
+    return {"count": n, "open": {str(k): v for k, v in by_table.items()}, "res": res,
+            "now": datetime.now(TZ).strftime("%H:%M")}
 
 
 class OpenIn(BaseModel):
@@ -1162,6 +1185,103 @@ def del_entry(xid: int, db: Session = Depends(get_db)):
     if not x:
         raise HTTPException(404)
     db.delete(x)
+    db.commit()
+    return {"ok": True}
+
+
+# ---------- бронирование ----------
+TIME_RE = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class ResIn(BaseModel):
+    table_no: int = Field(ge=1, le=500)
+    day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    time_from: str = Field(pattern=TIME_RE)
+    time_to: str = Field(pattern=TIME_RE)
+    name: str = Field(min_length=1, max_length=150)
+    phone: str = ""
+    guests: int = Field(default=1, ge=1, le=500)
+    prepay: int = Field(default=0, ge=0)
+    note: str = ""
+
+
+def res_dict(r: Reservation):
+    return {"id": r.id, "table_no": r.table_no, "day": r.day, "time_from": r.time_from, "time_to": r.time_to,
+            "name": r.name, "phone": r.phone, "guests": r.guests, "prepay": r.prepay or 0, "note": r.note,
+            "status": r.status, "created_by": r.created_by}
+
+
+def _mins(t):
+    h, m = t.split(":")
+    return int(h) * 60 + int(m)
+
+
+def _check_res(db, data: ResIn, skip_id=None):
+    a, b = _mins(data.time_from), _mins(data.time_to)
+    if b <= a:
+        b += 24 * 60  # до утра следующего дня
+    q = select(Reservation).where(Reservation.table_no == data.table_no, Reservation.day == data.day,
+                                  Reservation.status != "cancelled")
+    for r in db.scalars(q):
+        if r.id == skip_id:
+            continue
+        c, d = _mins(r.time_from), _mins(r.time_to)
+        if d <= c:
+            d += 24 * 60
+        if a < d and c < b:
+            raise HTTPException(400, f"Этот стол уже забронирован: {r.time_from}–{r.time_to}, {r.name}")
+
+
+@app.get("/api/reservations")
+def reservations(date_from: str = "", date_to: str = "", db: Session = Depends(get_db), me: Me = Depends(staff)):
+    d1 = date_from or local_today()
+    d2 = date_to or d1
+    q = select(Reservation).where(Reservation.day >= d1, Reservation.day <= d2).order_by(
+        Reservation.day, Reservation.time_from, Reservation.table_no)
+    return [res_dict(r) for r in db.scalars(q)]
+
+
+@app.post("/api/reservations")
+def add_res(data: ResIn, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    _check_res(db, data)
+    r = Reservation(**{**data.model_dump(), "name": data.name.strip(), "note": data.note[:300]}, created_by=me.name)
+    db.add(r)
+    db.commit()
+    return res_dict(r)
+
+
+@app.put("/api/reservations/{rid}")
+def edit_res(rid: int, data: ResIn, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    r = db.get(Reservation, rid)
+    if not r:
+        raise HTTPException(404, "Бронь не найдена")
+    _check_res(db, data, skip_id=rid)
+    for k, v in data.model_dump().items():
+        setattr(r, k, v)
+    db.commit()
+    return res_dict(r)
+
+
+class ResStatus(BaseModel):
+    status: str = Field(pattern=r"^(active|arrived|cancelled)$")
+
+
+@app.post("/api/reservations/{rid}/status")
+def res_status(rid: int, data: ResStatus, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    r = db.get(Reservation, rid)
+    if not r:
+        raise HTTPException(404, "Бронь не найдена")
+    r.status = data.status
+    db.commit()
+    return res_dict(r)
+
+
+@app.delete("/api/reservations/{rid}", dependencies=[Depends(admin_only)])
+def del_res(rid: int, db: Session = Depends(get_db)):
+    r = db.get(Reservation, rid)
+    if not r:
+        raise HTTPException(404, "Бронь не найдена")
+    db.delete(r)
     db.commit()
     return {"ok": True}
 
