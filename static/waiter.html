@@ -233,6 +233,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 <div class="readybar hide" id="readyBar" role="alert"><span></span><button id="readyOk">OK</button></div>
 
 <script src="/static/floor.js?v=1"></script>
+<script src="/static/sound.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -268,17 +269,13 @@ let actx=null;
 function unlockAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();
   const b=actx.createBuffer(1,1,22050),s=actx.createBufferSource();s.buffer=b;s.connect(actx.destination);s.start(0)}catch(e){}}
 ["touchend","click","keydown"].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
-function beep(){
-  try{unlockAudio();const t0=actx.currentTime,comp=actx.createDynamicsCompressor();comp.connect(actx.destination);
-    for(let r=0;r<3;r++)[0,.16,.32].forEach((d,i)=>{const at=t0+r*.8+d,o=actx.createOscillator(),g=actx.createGain();o.type="square";o.frequency.setValueAtTime([1047,1319,1568][i],at);o.connect(g);g.connect(comp);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.9,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+.14);o.start(at);o.stop(at+.15)})}catch(e){}
-  if(navigator.vibrate)navigator.vibrate([300,120,300,120,300]);
-}
+function beep(){window.LoudSound&&LoudSound.play("ready")}
 function sayReady(tables){if(!("speechSynthesis" in window))return;setTimeout(()=>{try{
   const uzv=I18N.lang==="uz"&&speechSynthesis.getVoices().some(v=>/^uz/i.test(v.lang));
   const txt=tables.map(t=>uzv?T(tableName(t)):tableName(t)).join(", ")+(uzv?". Buyurtma tayyor":". Заказ готов");
-  const u=new SpeechSynthesisUtterance(txt);u.lang=uzv?"uz-UZ":"ru-RU";u.volume=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},2500)}
+  const u=new SpeechSynthesisUtterance(txt);u.lang=uzv?"uz-UZ":"ru-RU";u.volume=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},3400)}
 function readyAlert(tables){
-  beep();sayReady(tables);
+  beep();sayReady(tables);clearInterval(readyAlert.rep);readyAlert.rep=setInterval(()=>{if($("readyBar").classList.contains("hide"))clearInterval(readyAlert.rep);else beep()},15000);
   const b=$("readyBar");b.querySelector("span").textContent=tables.map(t=>tableName(t)).join(", ")+": "+T("заказ готов — заберите!");
   b.classList.remove("hide");
 }

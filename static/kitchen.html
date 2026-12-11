@@ -86,6 +86,7 @@ h2{font:800 18px Unbounded,sans-serif;color:var(--soft);margin:28px 0 12px}
 </main>
 
 <script src="/static/floor.js?v=1"></script>
+<script src="/static/sound.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -98,21 +99,11 @@ let known=null,unseen=new Set(),actx=null,lock=null,list=[],skew=0;
 
 /* громкий звук: серия резких сигналов + голос */
 function alarm(tables){
-  try{
-    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
-    if(actx.state==="suspended")actx.resume();
-    const t0=actx.currentTime,comp=actx.createDynamicsCompressor();comp.connect(actx.destination);
-    for(let r=0;r<3;r++)for(let i=0;i<3;i++){
-      const at=t0+r*1.0+i*.22,o=actx.createOscillator(),g=actx.createGain();
-      o.type="square";o.frequency.setValueAtTime(i%2?1320:990,at);
-      o.connect(g);g.connect(comp);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(1,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+.19);
-      o.start(at);o.stop(at+.2);
-    }
-  }catch(e){}
+  if(window.LoudSound)LoudSound.play("kitchen");
   if(tables&&tables.length&&"speechSynthesis" in window){
     setTimeout(()=>{try{const uzv=I18N.lang==="uz"&&speechSynthesis.getVoices().some(v=>/^uz/i.test(v.lang));
       const txt=(uzv?T("Новый заказ."):"Новый заказ.")+" "+tables.map(x=>typeof x==="number"?(uzv?T(tableName(x)):tableName(x)):x).join(", ");
-      const u=new SpeechSynthesisUtterance(txt);u.lang=uzv?"uz-UZ":"ru-RU";u.volume=1;u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},3100);
+      const u=new SpeechSynthesisUtterance(txt);u.lang=uzv?"uz-UZ":"ru-RU";u.volume=1;u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},4300);
   }
   const f=$("flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
   if(navigator.vibrate)navigator.vibrate([400,150,400,150,400]);
@@ -120,7 +111,7 @@ function alarm(tables){
 async function wake(){try{if("wakeLock" in navigator){lock=await navigator.wakeLock.request("screen")}}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")wake()});
 
-$("go").onclick=()=>{actx=new (window.AudioContext||window.webkitAudioContext)();alarm();wake();$("start").classList.add("hide");try{document.documentElement.requestFullscreen?.()}catch(e){}};
+$("go").onclick=()=>{LoudSound.unlock();alarm();wake();$("start").classList.add("hide");try{document.documentElement.requestFullscreen?.()}catch(e){}};
 $("test").onclick=()=>alarm(["тест"]);
 $("fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
 
