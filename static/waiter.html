@@ -49,6 +49,32 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .bd span{font-size:11px;font-weight:800;padding:2px 7px;border-radius:99px;color:#fff}
 .bd .ck{background:var(--gold);color:#2a1a00}
 .bd .rd{background:var(--g)}
+/* карта зала */
+.floor{position:relative;width:100%;max-width:min(640px,calc((100vh - 150px)*0.6667));min-width:min(100%,340px);margin:0 auto;aspect-ratio:100/150;background:#2b2118;border-radius:22px;padding:0;overflow:hidden;box-shadow:inset 0 0 0 6px #1d160f}
+.floor .zone{position:absolute;border-radius:6px}
+.floor .zone.hall{background:#ead8bf;background-image:linear-gradient(90deg,#00000008 1px,transparent 1px),linear-gradient(#00000008 1px,transparent 1px);background-size:9% 6%}
+.floor .zone.kitchen{background:#d4d7d2;background-image:linear-gradient(45deg,#0000000d 25%,transparent 25% 75%,#0000000d 75%);background-size:14px 14px;display:grid;place-items:center}
+.floor .zone.kitchen span{font:700 clamp(12px,3.4vw,18px) Unbounded,sans-serif;color:#6b6f68}
+.floor .zone.corridor{background:#e2d3bd}
+.floor .zone .lbl{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:700 clamp(11px,2.8vw,15px) Unbounded,sans-serif;color:#b89a73;pointer-events:none;white-space:nowrap}
+.floor .door{position:absolute;background:#9be07a;border-radius:2px}
+.ft{position:absolute;border:0;padding:0;border-radius:12px;background:#c98a4b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;line-height:1.1;box-shadow:0 0 0 3px #f6e9d6,0 4px 10px #0003;transition:transform .1s}
+.ft:active{transform:scale(.97)}
+.ft .n{font:700 clamp(15px,4.6vw,22px)/1 Unbounded,sans-serif}
+.ft .s{font-size:clamp(10px,2.6vw,12px);font-weight:700;opacity:.9}
+.ft .m{font-size:clamp(10px,2.6vw,12px);font-weight:800;white-space:nowrap}
+.ft.room{border-radius:8px;background:#f3e6d2;color:#6b4a26;box-shadow:inset 0 0 0 3px #c98a4b}
+.ft.room .tbl{width:58%;height:30%;border-radius:8px;background:#c98a4b;margin:6px 0}
+.ft.room.vip{background:#f6e3b3;box-shadow:inset 0 0 0 3px var(--gold)}
+.ft.busy{background:var(--g);box-shadow:0 0 0 3px #d8f0c6,0 4px 12px #24600f55}
+.ft.room.busy{background:#dff2cf;color:var(--g2);box-shadow:inset 0 0 0 4px var(--g)}
+.ft.room.busy .tbl{background:var(--g)}
+.ft .bd{position:absolute;right:4px;top:4px;display:flex;gap:3px}
+.ft .bd span{font-size:11px;font-weight:800;padding:1px 6px;border-radius:99px}
+.ft .bd .ck{background:var(--gold);color:#2a1a00}
+.ft .bd .rd{background:#fff;color:var(--g2)}
+.ft.ready{animation:rdy 1.2s ease-in-out infinite}
+@keyframes rdy{50%{box-shadow:0 0 0 6px #ffffffaa,0 4px 12px #24600f55}}
 /* заказ */
 .ohead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .ohead h2{margin:0;flex:1}
@@ -131,9 +157,9 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 <!-- столы -->
 <main class="wrap" id="vTables">
   <div class="mine" id="mine"></div>
-  <h2>Столы</h2>
-  <div class="legend"><span><i style="background:#fff;border:2px dashed #c9d9b8"></i>Свободен</span><span><i style="background:var(--lime);border:2px solid var(--g)"></i>Занят</span><span><i style="background:var(--gold)"></i>Готовится</span><span><i style="background:var(--g)"></i>Готово</span></div>
-  <div class="tables" id="tables"><p class="empty">Загрузка…</p></div>
+  <h2>Зал</h2>
+  <div class="legend"><span><i style="background:#c98a4b"></i>Свободен</span><span><i style="background:var(--g)"></i>Занят</span><span><i style="background:var(--gold)"></i>Готовится</span><span><i style="background:#fff;border:2px solid var(--g)"></i>Готово — забрать</span></div>
+  <div class="floor" id="tables"></div>
 </main>
 
 <!-- заказ стола -->
@@ -177,6 +203,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 <div class="dlg hide" id="dlg"><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="/static/floor.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -214,13 +241,17 @@ async function loadTables(){
   try{
     TABLES=await api("/api/tables");
     const me=localStorage.getItem("chinorName");
-    for(const [t,o] of Object.entries(TABLES.open)){if(o.ready>(readySeen[t]??o.ready)&&o.waiter_name===me){beep();toast(`Стол ${t}: блюда готовы!`)}readySeen[t]=o.ready}
-    let h="";
-    for(let n=1;n<=TABLES.count;n++){
-      const o=TABLES.open[n];
-      h+=o?`<button class="tb busy" data-t="${n}"><span class="bd">${o.cooking?`<span class="ck">${o.cooking}</span>`:""}${o.ready?`<span class="rd">✓${o.ready}</span>`:""}</span><span class="n">${n}</span><span><small>👥 ${o.guests} · ${esc(o.waiter_name)}</small><br><span class="sum">${fmt(o.total)}</span></span></button>`
-          :`<button class="tb" data-t="${n}"><span class="n">${n}</span><small>Свободен</small></button>`;
-    }
+    for(const [t,o] of Object.entries(TABLES.open)){if(o.ready>(readySeen[t]??o.ready)&&o.waiter_name===me){beep();toast(`${tableName(t)}: блюда готовы!`)}readySeen[t]=o.ready}
+    const F=window.FLOOR,P=(v,t)=>(v/t*100)+"%";
+    let h=F.rooms.map(r=>`<div class="zone ${r.kind}" style="left:${P(r.x,F.w)};top:${P(r.y,F.h)};width:${P(r.w,F.w)};height:${P(r.h,F.h)}">${r.kind==="kitchen"?"<span>Кухня</span>":""}</div>`).join("")
+      +F.doors.map(d=>`<div class="door" style="left:${P(d.x,F.w)};top:${P(d.y,F.h)};width:${P(d.w,F.w)};height:${P(d.h,F.h)}"></div>`).join("");
+    h+=F.tables.map(t=>{
+      const o=TABLES.open[t.no],room=t.kind==="cabin"||t.kind==="vip";
+      const cls=["ft",room?"room":"",t.kind==="vip"?"vip":"",o?"busy":"",o&&o.ready&&!o.cooking?"ready":""].join(" ");
+      const badges=o?`<span class="bd">${o.cooking?`<span class="ck">${o.cooking}</span>`:""}${o.ready?`<span class="rd">✓${o.ready}</span>`:""}</span>`:"";
+      const info=o?`<span class="m">👥${o.guests} · ${Math.round(o.total/1000)}к</span>`:`<span class="s">${t.seats} мест</span>`;
+      return `<button class="${cls}" data-t="${t.no}" aria-label="${esc(t.name)}${o?", занят":", свободен"}" style="left:${P(t.x,F.w)};top:${P(t.y,F.h)};width:${P(t.w,F.w)};height:${P(t.h,F.h)}">${badges}<span class="n">${esc(room?t.name.replace("-кабинка",""):t.short)}</span>${room?`<span class="tbl"></span>`:""}${info}${o?`<span class="s">${esc(o.waiter_name)}</span>`:""}</button>`;
+    }).join("");
     $("tables").innerHTML=h;
   }catch(e){toast(e.message)}
 }
@@ -232,7 +263,7 @@ $("dlg").onclick=e=>{if(e.target.id==="dlg")closeDlg()};
 
 function askGuests(n,edit){
   let g=edit?ORDER.guests:2;
-  dlg(`<h3>${edit?"Сколько гостей?":"Стол "+n+" — сколько гостей?"}</h3>
+  dlg(`<h3>${edit?"Сколько гостей?":esc(tableName(n))+" — сколько гостей?"}</h3>
    <div class="big-step"><button id="gm">−</button><span id="gv">${g}</span><button id="gp">+</button></div>
    <div class="row2"><button class="btn" id="gc">Отмена</button><button class="btn pri" id="go">${edit?"Сохранить":"Открыть стол"}</button></div><div class="msg" id="gmsg"></div>`);
   $("gm").onclick=()=>{g=Math.max(1,g-1);$("gv").textContent=g};$("gp").onclick=()=>{g=Math.min(99,g+1);$("gv").textContent=g};
@@ -247,7 +278,7 @@ function askGuests(n,edit){
 async function openOrder(id){try{ORDER=await api("/api/orders/"+id);show("vOrder");renderOrder()}catch(e){toast(e.message)}}
 const ST={new:"Готовится на кухне",done:"Готово",cancelled:"Отменено"};
 function renderOrder(){
-  const o=ORDER;$("oTitle").textContent="Стол "+o.table_no;$("oGuests").textContent="👥 "+o.guests+" гост.";
+  const o=ORDER;$("oTitle").textContent=tableName(o.table_no);$("oGuests").textContent="👥 "+o.guests+" гост.";
   if(!o.items.length){$("oItems").innerHTML=`<p class="empty">Пока ничего не заказано</p>`}
   else{
     $("oItems").innerHTML=o.tickets.map((t,i)=>{
@@ -264,18 +295,19 @@ $("oItems").onclick=async e=>{const b=e.target.closest("[data-rm]");if(!b)return
   try{ORDER=await api(`/api/orders/${ORDER.id}/items/${b.dataset.rm}`,{method:"DELETE"});renderOrder()}catch(err){toast(err.message)}};
 $("back").onclick=()=>{show("vTables");loadTables()};
 $("oGuests").onclick=()=>askGuests(ORDER.table_no,true);
-$("bCancel").onclick=async()=>{if(!confirm("Отменить стол "+ORDER.table_no+"?"))return;
+$("bCancel").onclick=async()=>{if(!confirm("Отменить: "+tableName(ORDER.table_no)+"?"))return;
   try{await api(`/api/orders/${ORDER.id}/cancel`,{method:"POST"});toast("Стол отменён");show("vTables");loadTables()}catch(e){toast(e.message)}};
 $("bMove").onclick=()=>{
-  dlg(`<h3>Пересадить на другой стол</h3><label for="mv">Номер стола</label><input id="mv" type="number" min="1" inputmode="numeric"><div class="row2"><button class="btn" id="mc">Отмена</button><button class="btn pri" id="mo">Пересадить</button></div><div class="msg" id="mmsg"></div>`);
+  const free=window.FLOOR.tables.filter(t=>!TABLES.open[t.no]);
+  dlg(`<h3>Пересадить на другой стол</h3><label for="mv">Свободные места</label><select id="mv" style="width:100%;font:inherit;font-size:17px;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px">${free.map(t=>`<option value="${t.no}">${esc(t.name)} · ${t.seats} мест</option>`).join("")}</select><div class="row2"><button class="btn" id="mc">Отмена</button><button class="btn pri" id="mo">Пересадить</button></div><div class="msg" id="mmsg"></div>`);
   $("mc").onclick=closeDlg;
-  $("mo").onclick=async()=>{try{ORDER=await api("/api/orders/"+ORDER.id,{method:"PATCH",body:JSON.stringify({table_no:+$("mv").value})});closeDlg();renderOrder();toast("Пересадили на стол "+ORDER.table_no)}catch(e){$("mmsg").textContent=e.message}};
+  $("mo").onclick=async()=>{try{ORDER=await api("/api/orders/"+ORDER.id,{method:"PATCH",body:JSON.stringify({table_no:+$("mv").value})});closeDlg();renderOrder();toast("Пересадили: "+tableName(ORDER.table_no))}catch(e){$("mmsg").textContent=e.message}};
 };
 
 /* закрытие счёта */
 $("bClose").onclick=()=>{
   let pay="";
-  dlg(`<h3>Счёт · стол ${ORDER.table_no}</h3>
+  dlg(`<h3>Счёт · ${esc(tableName(ORDER.table_no))}</h3>
     <div class="tot"><div><span>Блюда</span><span>${fmt(ORDER.subtotal)}</span></div>${ORDER.service?`<div><span>Обслуживание</span><span>${fmt(ORDER.service)}</span></div>`:""}<div class="big"><span>К оплате</span><span>${fmt(ORDER.total)}</span></div></div>
     <div class="pays"><button data-p="cash">💵 Наличные</button><button data-p="card">💳 Терминал</button><button data-p="transfer">📲 Перевод</button><button class="debt" data-p="debt">📝 В долг</button></div>
     <div id="dbt" class="hide"><label for="dn">На кого записать долг</label><input id="dn" placeholder="Имя и фамилия"><label for="dp">Телефон</label><input id="dp" type="tel" placeholder="+998 __ ___-__-__"></div>
@@ -284,12 +316,12 @@ $("bClose").onclick=()=>{
   $("cc").onclick=closeDlg;
   $("co").onclick=async()=>{$("co").disabled=true;try{
     const o=await api(`/api/orders/${ORDER.id}/close`,{method:"POST",body:JSON.stringify({payment:pay,debt_name:pay==="debt"?$("dn").value:"",debt_phone:pay==="debt"?$("dp").value:""})});
-    closeDlg();toast(`Стол ${o.table_no} закрыт · ${fmt(o.total)}`);show("vTables");loadTables();
+    closeDlg();toast(`${tableName(o.table_no)} закрыт · ${fmt(o.total)}`);show("vTables");loadTables();
   }catch(e){$("cmsg").textContent=e.message;$("co").disabled=false}};
 };
 
 /* выбор блюд */
-function openMenu(){cart={};$("mNote").value="";$("mq").value="";mcat="";$("mTitle").textContent="Стол "+ORDER.table_no+" · добавить";renderMenu();$("menuSheet").classList.remove("hide")}
+function openMenu(){cart={};$("mNote").value="";$("mq").value="";mcat="";$("mTitle").textContent=tableName(ORDER.table_no)+" · добавить";renderMenu();$("menuSheet").classList.remove("hide")}
 $("bAdd").onclick=openMenu;
 $("mClose").onclick=()=>{if(Object.keys(cart).length&&!confirm("Выбранные блюда не отправлены. Закрыть?"))return;$("menuSheet").classList.add("hide")};
 function renderMenu(){
@@ -321,7 +353,7 @@ $("mSend").onclick=async()=>{$("mSend").disabled=true;
 
 /* долги */
 $("bDebts").onclick=async()=>{show("vDebts");$("debts").innerHTML=`<p class="empty">Загрузка…</p>`;
-  try{const d=await api("/api/debts");$("debts").innerHTML=d.length?d.map(x=>`<div class="debt"><b>${esc(x.name)}</b><span class="l">${fmt(x.left)}</span><small>${esc(x.phone)} · стол ${x.table_no} · ${new Date(x.date).toLocaleDateString("ru-RU")} · записал ${esc(x.closed_by)}</small></div>`).join(""):`<p class="empty">Долгов нет</p>`}
+  try{const d=await api("/api/debts");$("debts").innerHTML=d.length?d.map(x=>`<div class="debt"><b>${esc(x.name)}</b><span class="l">${fmt(x.left)}</span><small>${esc(x.phone)} · ${esc(tableName(x.table_no))} · ${new Date(x.date).toLocaleDateString("ru-RU")} · записал ${esc(x.closed_by)}</small></div>`).join(""):`<p class="empty">Долгов нет</p>`}
   catch(e){toast(e.message)}};
 $("back2").onclick=()=>{show("vTables");loadTables()};
 

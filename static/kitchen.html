@@ -83,6 +83,7 @@ h2{font:800 18px Unbounded,sans-serif;color:var(--soft);margin:28px 0 12px}
   <div class="old" id="old"></div>
 </main>
 
+<script src="/static/floor.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -105,7 +106,7 @@ function alarm(tables){
     }
   }catch(e){}
   if(tables&&tables.length&&"speechSynthesis" in window){
-    setTimeout(()=>{try{const u=new SpeechSynthesisUtterance("Новый заказ. Стол "+tables.join(", "));u.lang="ru-RU";u.volume=1;u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},3100);
+    setTimeout(()=>{try{const u=new SpeechSynthesisUtterance("Новый заказ. "+tables.map(x=>typeof x==="number"?tableName(x):x).join(", "));u.lang="ru-RU";u.volume=1;u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},3100);
   }
   const f=$("flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
   if(navigator.vibrate)navigator.vibrate([400,150,400,150,400]);
@@ -124,12 +125,12 @@ function render(){
   $("cnt").textContent=act.length?"· "+act.length:"";
   document.title=(act.length?`(${act.length}) `:"")+"Chinor — кухня";
   $("grid").innerHTML=act.length?act.map(t=>{const m=mins(t.created_at);return `<article class="tk${unseen.has(t.id)?" fresh":""}${m>=20?" late":""}" data-seen="${t.id}">
-    <div class="hd"><div class="tb">Стол ${t.table_no}<small>${esc(t.waiter_name)}${t.guests?" · гостей: "+t.guests:""}</small></div><div class="age">${m} мин<small>${hm(t.created_at)}</small></div></div>
+    <div class="hd"><div class="tb">${esc(tableName(t.table_no))}<small>${esc(t.waiter_name)}${t.guests?" · гостей: "+t.guests:""}</small></div><div class="age">${m} мин<small>${hm(t.created_at)}</small></div></div>
     <div class="ls">${t.lines.map(l=>`<div class="l"><span class="q">${l.qty}×</span><span>${esc(l.name)}${l.comment?`<small>${esc(l.comment)}</small>`:""}</span></div>`).join("")}</div>
     ${t.note?`<div class="note">⚠ ${esc(t.note)}</div>`:""}
     <button class="done" data-done="${t.id}">Готово ✓</button></article>`}).join(""):`<p class="empty">Новых заказов нет</p>`;
   $("oldH").classList.toggle("hide",!old.length);
-  $("old").innerHTML=old.map(t=>`<div class="o"><b>Стол ${t.table_no}</b>${t.lines.map(l=>l.qty+"× "+esc(l.name)).join(", ").slice(0,80)} · ${hm(t.done_at)}<button data-undo="${t.id}">Вернуть</button></div>`).join("");
+  $("old").innerHTML=old.map(t=>`<div class="o"><b>${esc(tableName(t.table_no))}</b>${t.lines.map(l=>l.qty+"× "+esc(l.name)).join(", ").slice(0,80)} · ${hm(t.done_at)}<button data-undo="${t.id}">Вернуть</button></div>`).join("");
 }
 async function api(path,opt={}){
   const r=await fetch(path,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+token}});

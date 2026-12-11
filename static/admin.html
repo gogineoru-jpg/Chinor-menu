@@ -211,7 +211,6 @@ button.th.busy{opacity:.5}
     <form class="form" id="setForm">
       <label for="s_name">Название кафе</label><input id="s_name" name="name">
       <div class="grid2">
-        <div><label for="s_tables">Количество столов</label><input id="s_tables" name="tables" type="number" min="1" max="200"></div>
         <div><label for="s_service">Обслуживание в счёте, %</label><input id="s_service" name="service" type="number" min="0" max="50" step="0.5"></div>
         <div><label for="s_wpct">Заработок официанта, % от суммы блюд</label><input id="s_wpct" name="waiter_pct" type="number" min="0" max="50" step="0.5"></div>
       </div>
@@ -259,6 +258,7 @@ button.th.busy{opacity:.5}
 <div class="toast" id="toast"></div>
 <input type="file" id="quickFile" accept="image/*" class="hide">
 
+<script src="/static/floor.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -322,7 +322,7 @@ async function loadReport(){
         <div><h2 class="sec">Что продано</h2>${r.items.length?`<div class="scroll"><table><thead><tr><th>Блюдо</th><th class="n">Кол-во</th><th class="n">Сумма</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.name)}<span class="qbar" style="width:${i.qty/imax*100}%"></span></td><td class="n">${i.qty}</td><td class="n">${fmt(i.sum)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Продаж нет</p>`}</div>
       </div>
       <h2 class="sec">Все чеки за период (${r.orders_list.length})</h2>
-      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>Стол ${o.table_no}</span><span class="soft">${new Date(o.closed_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.payment}">${PAY[o.payment]||""}${o.payment==="debt"?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}</ul></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
+      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.payment}">${PAY[o.payment]||""}${o.payment==="debt"?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}</ul></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
   }catch(e){$("rep").innerHTML=`<p class="empty">${esc(e.message)}</p>`}
 }
 
@@ -332,7 +332,7 @@ async function loadDebts(){
   try{const d=await api("/api/debts?show="+dShow);
     $("dSum").textContent="Остаток долгов: "+fmt(d.reduce((a,x)=>a+x.left,0));
     $("debts").innerHTML=d.length?d.map(x=>`<div class="drow"><div><b>${esc(x.name)}</b><small class="soft">${esc(x.phone)||"телефон не указан"}</small></div>
-      <div class="mid soft" style="font-size:14px">${new Date(x.date).toLocaleDateString("ru-RU")} · стол ${x.table_no} · записал ${esc(x.closed_by)}<br>Сумма ${fmt(x.total)}${x.paid?` · оплачено ${fmt(x.paid)}`:""}</div>
+      <div class="mid soft" style="font-size:14px">${new Date(x.date).toLocaleDateString("ru-RU")} · ${esc(tableName(x.table_no))} · записал ${esc(x.closed_by)}<br>Сумма ${fmt(x.total)}${x.paid?` · оплачено ${fmt(x.paid)}`:""}</div>
       <div class="left${x.left?"":" zero"}">${x.left?fmt(x.left):"Погашен"}</div>
       ${x.left?`<div class="pf"><input type="number" min="1" step="1000" value="${x.left}" id="pa${x.id}" aria-label="Сумма оплаты"><button class="btn sm pri" data-pay="${x.id}">Принять оплату</button></div>`:""}</div>`).join(""):`<p class="empty">${dShow==="open"?"Непогашенных долгов нет":"Долгов не было"}</p>`;
   }catch(e){toast(e.message)}
