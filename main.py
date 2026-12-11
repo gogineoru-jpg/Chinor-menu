@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import (create_engine, Column, Integer, String, Text, Boolean, DateTime,
-                        LargeBinary, ForeignKey, select, delete, func, inspect, text)
+                        LargeBinary, ForeignKey, select, delete, func, inspect, text, or_)
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 # ---------- настройки ----------
@@ -113,6 +113,10 @@ class Order(Base):
     service = Column(Integer, default=0)
     total = Column(Integer, default=0)
     waiter_earn = Column(Integer, default=0)
+    pay_cash = Column(Integer, default=0)
+    pay_card = Column(Integer, default=0)
+    pay_transfer = Column(Integer, default=0)
+    pay_debt = Column(Integer, default=0)
     debt_name = Column(String(150), default="")
     debt_phone = Column(String(50), default="")
     debt_paid = Column(Integer, default=0)
@@ -209,8 +213,9 @@ def migrate():
     """Добавляет новые колонки в уже существующие таблицы."""
     cols = {c["name"] for c in inspect(engine).get_columns("orders")}
     with engine.begin() as con:
-        if "waiter_earn" not in cols:
-            con.execute(text("ALTER TABLE orders ADD COLUMN waiter_earn INTEGER DEFAULT 0"))
+        for col in ("waiter_earn", "pay_cash", "pay_card", "pay_transfer", "pay_debt"):
+            if col not in cols:
+                con.execute(text(f"ALTER TABLE orders ADD COLUMN {col} INTEGER DEFAULT 0"))
 
 
 def load_menu(db):
@@ -608,13 +613,25 @@ def calc(db, o: Order):
     return sub, svc, sub + svc
 
 
+def parts(o: Order):
+    """Как оплачен счёт: {'cash':…, 'card':…, 'transfer':…, 'debt':…}."""
+    p = {"cash": o.pay_cash or 0, "card": o.pay_card or 0, "transfer": o.pay_transfer or 0, "debt": o.pay_debt or 0}
+    if not any(p.values()) and o.payment in p and o.status == "closed":
+        p[o.payment] = o.total  # старые заказы, закрытые одной оплатой
+    return p
+
+
+def debt_amount(o: Order):
+    return parts(o)["debt"]
+
+
 def order_dict(db, o: Order, full=True):
     sub, svc, tot = calc(db, o) if o.status == "open" else (o.subtotal, o.service, o.total)
     d = {"id": o.id, "table_no": o.table_no, "guests": o.guests, "waiter_name": o.waiter_name,
          "status": o.status, "note": o.note or "", "created_at": iso(o.created_at), "closed_at": iso(o.closed_at),
          "payment": o.payment, "subtotal": sub, "service": svc, "total": tot,
          "debt_name": o.debt_name, "debt_phone": o.debt_phone, "debt_paid": o.debt_paid or 0,
-         "closed_by": o.closed_by, "waiter_earn": o.waiter_earn or 0}
+         "closed_by": o.closed_by, "waiter_earn": o.waiter_earn or 0, "parts": parts(o)}
     if full:
         d["items"] = [{"id": i.id, "item_id": i.item_id, "name": i.name, "price": i.price, "qty": i.qty,
                        "comment": i.comment, "ticket_id": i.ticket_id} for i in order_items(db, o.id)]
@@ -731,7 +748,9 @@ def remove_line(oid: int, line_id: int, db: Session = Depends(get_db), me: Me = 
 
 
 class CloseIn(BaseModel):
-    payment: str = Field(pattern=r"^(cash|card|transfer|debt)$")
+    cash: int = Field(default=0, ge=0)
+    card: int = Field(default=0, ge=0)
+    transfer: int = Field(default=0, ge=0)
     debt_name: str = ""
     debt_phone: str = ""
 
@@ -743,15 +762,22 @@ def close_order(oid: int, data: CloseIn, db: Session = Depends(get_db), me: Me =
         raise HTTPException(400, "Заказ уже закрыт")
     if not order_items(db, o.id):
         raise HTTPException(400, "В заказе нет блюд — его можно только отменить")
-    if data.payment == "debt" and not data.debt_name.strip():
+    sub, svc, tot = calc(db, o)
+    paid = data.cash + data.card + data.transfer
+    if paid > tot:
+        raise HTTPException(400, "Сумма оплат больше счёта")
+    debt = tot - paid
+    if debt > 0 and not data.debt_name.strip():
         raise HTTPException(400, "Укажите, на кого записать долг")
-    o.subtotal, o.service, o.total = calc(db, o)
-    o.waiter_earn = round(o.subtotal * float(setting(db, "waiter_pct", "10") or 0) / 100)
-    o.payment = data.payment
+    o.subtotal, o.service, o.total = sub, svc, tot
+    o.waiter_earn = round(sub * float(setting(db, "waiter_pct", "10") or 0) / 100)
+    o.pay_cash, o.pay_card, o.pay_transfer, o.pay_debt = data.cash, data.card, data.transfer, debt
+    used = [k for k, v in (("cash", data.cash), ("card", data.card), ("transfer", data.transfer), ("debt", debt)) if v > 0]
+    o.payment = used[0] if len(used) == 1 else "mixed"
     o.status = "closed"
     o.closed_at = now()
     o.closed_by = me.name
-    if data.payment == "debt":
+    if debt > 0:
         o.debt_name, o.debt_phone = data.debt_name.strip()[:150], data.debt_phone.strip()[:50]
     for t in db.scalars(select(Ticket).where(Ticket.order_id == o.id, Ticket.status == "new")):
         t.status, t.done_at = "done", now()
@@ -854,7 +880,8 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
     waiters, items, days, wdays = {}, {}, {}, {}
     off = TZ.utcoffset(None)
     for o in closed:
-        pay[o.payment] = pay.get(o.payment, 0) + o.total
+        for k, v in parts(o).items():
+            pay[k] += v
         w = waiters.setdefault(o.waiter_name or "—", {"name": o.waiter_name or "—", "orders": 0, "guests": 0, "total": 0, "earn": 0})
         w["orders"] += 1
         w["guests"] += o.guests or 0
@@ -896,13 +923,14 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
 
 @app.get("/api/debts")
 def debts(show: str = "open", db: Session = Depends(get_db), me: Me = Depends(staff)):
-    q = select(Order).where(Order.status == "closed", Order.payment == "debt").order_by(Order.closed_at.desc())
+    q = select(Order).where(Order.status == "closed", or_(Order.payment == "debt", Order.pay_debt > 0)).order_by(Order.closed_at.desc())
     out = []
     for o in db.scalars(q):
-        left = o.total - (o.debt_paid or 0)
-        if show == "open" and left <= 0:
+        d = debt_amount(o)
+        left = d - (o.debt_paid or 0)
+        if d <= 0 or (show == "open" and left <= 0):
             continue
-        out.append({"id": o.id, "name": o.debt_name, "phone": o.debt_phone, "total": o.total,
+        out.append({"id": o.id, "name": o.debt_name, "phone": o.debt_phone, "total": d, "bill": o.total,
                     "paid": o.debt_paid or 0, "left": max(0, left), "table_no": o.table_no,
                     "waiter_name": o.waiter_name, "closed_by": o.closed_by,
                     "date": iso(o.closed_at), "paid_at": iso(o.debt_closed_at)})
@@ -916,13 +944,14 @@ class PayIn(BaseModel):
 @app.post("/api/admin/debts/{oid}/pay", dependencies=[Depends(admin_only)])
 def pay_debt(oid: int, data: PayIn, db: Session = Depends(get_db)):
     o = db.get(Order, oid)
-    if not o or o.payment != "debt":
+    d = debt_amount(o) if o else 0
+    if not o or d <= 0:
         raise HTTPException(404)
-    o.debt_paid = min(o.total, (o.debt_paid or 0) + data.amount)
-    if o.debt_paid >= o.total:
+    o.debt_paid = min(d, (o.debt_paid or 0) + data.amount)
+    if o.debt_paid >= d:
         o.debt_closed_at = now()
     db.commit()
-    return {"ok": True, "left": o.total - o.debt_paid}
+    return {"ok": True, "left": d - o.debt_paid}
 
 
 # ---------- зарплата ----------

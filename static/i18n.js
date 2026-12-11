@@ -2,6 +2,20 @@
 // Тексты интерфейса пишутся по-русски, а этот файл переводит их на лету.
 (function () {
   const UZ = {
+    "Закрыть: часть в долг": "Yopish: bir qismi qarzga",
+    "Закрыть: всё в долг": "Yopish: hammasi qarzga",
+    "Всё наличными": "Hammasi naqd",
+    "Всё терминалом": "Hammasi terminal",
+    "Всё переводом": "Hammasi o'tkazma",
+    "Всё в долг": "Hammasi qarzga",
+    "Оплата частями — впишите, сколько получено каждым способом:": "Qismlab to'lov — har bir usulda qancha olinganini yozing:",
+    "Оплачено полностью": "To'liq to'landi",
+    "Сумма оплат больше счёта": "To'lovlar summasi hisobdan katta",
+    "Всего должны": "Jami qarz",
+    "Частями": "Qismlab",
+    "Долг": "Qarz",
+    "Счёт": "Hisob",
+    "в долг": "qarzga",
     "Вход для сотрудников": "Xodimlar uchun kirish",
     "Официанты, кухня и администратор": "Ofitsiantlar, oshxona va administrator",
     "Логин (латиницей)": "Login (lotin harflarida)",

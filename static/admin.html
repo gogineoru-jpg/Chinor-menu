@@ -321,7 +321,8 @@ const token=localStorage.getItem("chinorToken");
 if(!token||localStorage.getItem("chinorRole")!=="admin")location.replace("/");
 $("lsw").innerHTML=I18N.switcher();
 let D={settings:{},categories:[],items:[]},edit=null,newPhoto=null,photoId=null,upId=null,dShow="open",uEdit=null;
-const PAY={cash:"Наличные",card:"Терминал",transfer:"Перевод",debt:"В долг"};
+const PAY={cash:"Наличные",card:"Терминал",transfer:"Перевод",debt:"В долг",mixed:"Частями"};
+const partsTxt=o=>Object.entries(o.parts||{}).filter(([k,v])=>v>0).map(([k,v])=>k==="debt"?`<b style="color:var(--red)">${PAY[k]}: ${fmt(v)}${o.debt_name?" ("+esc(o.debt_name)+")":""}</b>`:`${PAY[k]}: ${fmt(v)}`).join(" + ");
 
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2400)}
 async function api(path,opt={}){
@@ -375,7 +376,7 @@ async function loadReport(){
         <div><h2 class="sec">Что продано</h2>${r.items.length?`<div class="scroll"><table><thead><tr><th>Блюдо</th><th class="n">Кол-во</th><th class="n">Сумма</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.name)}<span class="qbar" style="width:${i.qty/imax*100}%"></span></td><td class="n">${i.qty}</td><td class="n">${fmt(i.sum)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Продаж нет</p>`}</div>
       </div>
       <h2 class="sec">Все чеки за период (${r.orders_list.length})</h2>
-      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.payment}">${PAY[o.payment]||""}${o.payment==="debt"?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}</ul></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
+      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.parts&&o.parts.debt?"debt":""}">${PAY[o.payment]||""}${o.parts&&o.parts.debt?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}<li>Оплата: ${partsTxt(o)}</li></ul></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
   }catch(e){$("rep").innerHTML=`<p class="empty">${esc(e.message)}</p>`}
 }
 
@@ -385,7 +386,7 @@ async function loadDebts(){
   try{const d=await api("/api/debts?show="+dShow);
     $("dSum").textContent="Остаток долгов: "+fmt(d.reduce((a,x)=>a+x.left,0));
     $("debts").innerHTML=d.length?d.map(x=>`<div class="drow"><div><b>${esc(x.name)}</b><small class="soft">${esc(x.phone)||"телефон не указан"}</small></div>
-      <div class="mid soft" style="font-size:14px">${new Date(x.date).toLocaleDateString(I18N.loc())} · ${esc(tableName(x.table_no))} · записал ${esc(x.closed_by)}<br>Сумма ${fmt(x.total)}${x.paid?` · оплачено ${fmt(x.paid)}`:""}</div>
+      <div class="mid soft" style="font-size:14px">${new Date(x.date).toLocaleDateString(I18N.loc())} · ${esc(tableName(x.table_no))} · записал ${esc(x.closed_by)}<br>${x.bill&&x.bill!==x.total?`Счёт ${fmt(x.bill)} · в долг ${fmt(x.total)}`:`Сумма ${fmt(x.total)}`}${x.paid?` · оплачено ${fmt(x.paid)}`:""}</div>
       <div class="left${x.left?"":" zero"}">${x.left?fmt(x.left):"Погашен"}</div>
       ${x.left?`<div class="pf"><input type="number" min="1" step="1000" value="${x.left}" id="pa${x.id}" aria-label="Сумма оплаты"><button class="btn sm pri" data-pay="${x.id}">Принять оплату</button></div>`:""}</div>`).join(""):`<p class="empty">${dShow==="open"?"Непогашенных долгов нет":"Долгов не было"}</p>`;
   }catch(e){toast(e.message)}

@@ -133,6 +133,18 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .pays button{height:56px;border-radius:14px;border:2px solid var(--line);background:#fff;font-weight:800}
 .pays button.on{border-color:var(--g);background:var(--lime);color:var(--g2)}
 .pays button.debt.on{border-color:var(--red);background:#fdecea;color:var(--red)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
+.quick button{height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:14px}
+.quick button.debt{color:var(--red);border-color:#f3c4c0}
+.soft2{color:var(--soft);font-size:14px;margin:10px 0 0}
+.parts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;margin-top:8px}
+.parts label{margin:0!important;white-space:nowrap}
+.parts input{height:48px!important;text-align:right;font-weight:800}
+.debtbox{margin-top:14px;padding:12px 14px;border-radius:14px;background:#fdecea;border:2px solid var(--red)}
+.debtbox .dsum{display:flex;justify-content:space-between;align-items:baseline;color:var(--red);font-weight:800}
+.debtbox .dsum b{font:700 24px Unbounded,sans-serif}
+.debtbox input{background:#fff}
+.paidok{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--lime);color:var(--g2);font-weight:800}
 .pn label{display:block;font-weight:800;font-size:14px;margin:10px 0 4px}
 .pn input{width:100%;font:inherit;font-size:17px;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px}
 .row2{display:flex;gap:10px;margin-top:16px}
@@ -144,6 +156,8 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .debt b{font-size:17px}
 .debt .l{font-weight:800;color:var(--red);white-space:nowrap;text-align:right}
 .debt small{color:var(--soft);grid-column:1/-1}
+.dtot{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:2px solid var(--red);color:var(--red);font-weight:800}
+.dtot b{font:700 22px Unbounded,sans-serif}
 @media(max-width:420px){.mine{grid-template-columns:1fr 1fr}.mine .earn{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -311,17 +325,36 @@ $("bMove").onclick=()=>{
 
 /* закрытие счёта */
 $("bClose").onclick=()=>{
-  let pay="";
+  const total=ORDER.total;
   dlg(`<h3>Счёт · ${esc(tableName(ORDER.table_no))}</h3>
-    <div class="tot"><div><span>Блюда</span><span>${fmt(ORDER.subtotal)}</span></div>${ORDER.service?`<div><span>Обслуживание</span><span>${fmt(ORDER.service)}</span></div>`:""}<div class="big"><span>К оплате</span><span>${fmt(ORDER.total)}</span></div></div>
-    <div class="pays"><button data-p="cash">💵 Наличные</button><button data-p="card">💳 Терминал</button><button data-p="transfer">📲 Перевод</button><button class="debt" data-p="debt">📝 В долг</button></div>
-    <div id="dbt" class="hide"><label for="dn">На кого записать долг</label><input id="dn" placeholder="Имя и фамилия"><label for="dp">Телефон</label><input id="dp" type="tel" placeholder="+998 __ ___-__-__"></div>
-    <div class="row2"><button class="btn" id="cc">Отмена</button><button class="btn gold" id="co" disabled>Закрыть счёт</button></div><div class="msg" id="cmsg"></div>`);
-  document.querySelectorAll(".pays button").forEach(b=>b.onclick=()=>{pay=b.dataset.p;document.querySelectorAll(".pays button").forEach(x=>x.classList.toggle("on",x===b));$("dbt").classList.toggle("hide",pay!=="debt");$("co").disabled=false;if(pay==="debt")$("dn").focus()});
+    <div class="tot"><div><span>Блюда</span><span>${fmt(ORDER.subtotal)}</span></div>${ORDER.service?`<div><span>Обслуживание</span><span>${fmt(ORDER.service)}</span></div>`:""}<div class="big"><span>К оплате</span><span>${fmt(total)}</span></div></div>
+    <div class="quick"><button data-all="cash">Всё наличными</button><button data-all="card">Всё терминалом</button><button data-all="transfer">Всё переводом</button><button data-all="debt" class="debt">Всё в долг</button></div>
+    <p class="soft2">Оплата частями — впишите, сколько получено каждым способом:</p>
+    <div class="parts">
+      <label for="pCash">💵 Наличные</label><input id="pCash" type="number" min="0" step="1000" inputmode="numeric" placeholder="0">
+      <label for="pCard">💳 Терминал</label><input id="pCard" type="number" min="0" step="1000" inputmode="numeric" placeholder="0">
+      <label for="pTr">📲 Перевод</label><input id="pTr" type="number" min="0" step="1000" inputmode="numeric" placeholder="0">
+    </div>
+    <div class="debtbox hide" id="dbt"><div class="dsum"><span>Долг</span><b id="dLeft"></b></div>
+      <label for="dn">На кого записать долг</label><input id="dn" placeholder="Имя и фамилия"><label for="dp">Телефон</label><input id="dp" type="tel" placeholder="+998 __ ___-__-__"></div>
+    <div class="paidok hide" id="pok">✓ Оплачено полностью</div>
+    <div class="row2"><button class="btn" id="cc">Отмена</button><button class="btn gold" id="co">Закрыть счёт</button></div><div class="msg" id="cmsg"></div>`);
+  const v=id=>Math.max(0,parseInt($(id).value)||0);
+  function upd(){const paid=v("pCash")+v("pCard")+v("pTr"),left=total-paid;
+    $("cmsg").textContent=left<0?T("Сумма оплат больше счёта")+": "+fmt(-left):"";
+    $("dbt").classList.toggle("hide",left<=0);$("pok").classList.toggle("hide",left!==0||paid===0);
+    $("dLeft").textContent=fmt(Math.max(0,left));$("co").disabled=left<0;
+    $("co").textContent=T("Закрыть счёт")}
+  ["pCash","pCard","pTr"].forEach(id=>$(id).oninput=upd);
+  document.querySelectorAll("[data-all]").forEach(b=>b.onclick=()=>{["pCash","pCard","pTr"].forEach(id=>$(id).value="");const k=b.dataset.all;
+    if(k==="cash")$("pCash").value=total;if(k==="card")$("pCard").value=total;if(k==="transfer")$("pTr").value=total;upd();if(k==="debt")$("dn").focus()});
+  upd();
   $("cc").onclick=closeDlg;
-  $("co").onclick=async()=>{$("co").disabled=true;try{
-    const o=await api(`/api/orders/${ORDER.id}/close`,{method:"POST",body:JSON.stringify({payment:pay,debt_name:pay==="debt"?$("dn").value:"",debt_phone:pay==="debt"?$("dp").value:""})});
-    closeDlg();toast(`${tableName(o.table_no)} закрыт · ${fmt(o.total)}`);show("vTables");loadTables();
+  $("co").onclick=async()=>{const left=total-(v("pCash")+v("pCard")+v("pTr"));
+    if(left>0&&!$("dn").value.trim()){$("cmsg").textContent=T("Укажите, на кого записать долг");$("dn").focus();return}
+    $("co").disabled=true;try{
+    const o=await api(`/api/orders/${ORDER.id}/close`,{method:"POST",body:JSON.stringify({cash:v("pCash"),card:v("pCard"),transfer:v("pTr"),debt_name:left>0?$("dn").value:"",debt_phone:left>0?$("dp").value:""})});
+    closeDlg();toast(`${tableName(o.table_no)} закрыт · ${fmt(o.total)}`+(o.parts.debt?` · ${T("Долг")}: ${fmt(o.parts.debt)}`:""));show("vTables");loadTables();
   }catch(e){$("cmsg").textContent=e.message;$("co").disabled=false}};
 };
 
@@ -358,7 +391,7 @@ $("mSend").onclick=async()=>{$("mSend").disabled=true;
 
 /* долги */
 $("bDebts").onclick=async()=>{show("vDebts");$("debts").innerHTML=`<p class="empty">Загрузка…</p>`;
-  try{const d=await api("/api/debts");$("debts").innerHTML=d.length?d.map(x=>`<div class="debt"><b>${esc(x.name)}</b><span class="l">${fmt(x.left)}</span><small>${esc(x.phone)} · ${esc(tableName(x.table_no))} · ${new Date(x.date).toLocaleDateString(I18N.loc())} · записал ${esc(x.closed_by)}</small></div>`).join(""):`<p class="empty">Долгов нет</p>`}
+  try{const d=await api("/api/debts");$("debts").innerHTML=d.length?`<div class="dtot"><span>Всего должны</span><b>${fmt(d.reduce((a,x)=>a+x.left,0))}</b></div>`+d.map(x=>`<div class="debt"><b>${esc(x.name)}</b><span class="l">${fmt(x.left)}</span><small>${x.phone?esc(x.phone)+" · ":""}${esc(tableName(x.table_no))} · ${new Date(x.date).toLocaleDateString(I18N.loc())} · записал ${esc(x.closed_by)}</small></div>`).join(""):`<p class="empty">Долгов нет</p>`}
   catch(e){toast(e.message)}};
 $("back2").onclick=()=>{show("vTables");loadTables()};
 
