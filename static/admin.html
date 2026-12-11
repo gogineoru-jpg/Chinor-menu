@@ -42,10 +42,13 @@ section{padding-bottom:60px}
 .range{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px 0}
 .range input{width:auto;flex:0 1 170px}
 .range .pre button.on{background:var(--card);border-color:var(--g);color:var(--g2)}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
 .kp{background:var(--card);border-radius:16px;padding:14px 16px}
 .kp small{display:block;color:var(--soft);font-weight:700;font-size:13px}
-.kp b{display:block;font:700 clamp(20px,2.6vw,28px)/1.15 Unbounded,sans-serif;white-space:nowrap}
+.kp b{display:block;font:700 clamp(18px,2.1vw,26px)/1.15 Unbounded,sans-serif;white-space:nowrap;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis}
+.kp{min-width:0}
+.kp.main{grid-column:span 2}
+@media(max-width:480px){.kpi{grid-template-columns:1fr 1fr}.kp.main{grid-column:1/-1}.kp{padding:12px}.kp b{font-size:17px}}
 .kp.main{background:var(--g);color:#fff}.kp.main small{color:#e6f6d8}
 .kp.debt b{color:var(--red)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
@@ -61,7 +64,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;color:var(--soft);font-weight:700}
 td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-td.wn{min-width:9em;font-weight:700}
+td.wn{min-width:7em;font-weight:700}
+th,td{padding:9px 6px}
 .qbar{display:block;height:6px;border-radius:99px;background:var(--sun);margin-top:4px}
 details.ord{border-bottom:1px solid var(--line);padding:8px 0}
 details.ord summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-weight:700}
@@ -383,7 +387,7 @@ async function loadReport(){
       <div class="two">
         <div><h2 class="sec">Оплата</h2><div class="bars">${Object.entries(r.payments).map(([k,v])=>`<div class="bar"><span>${PAY[k]}</span><span class="tr"><i style="width:${v/pmax*100}%;${k==="debt"?"background:var(--red)":k==="comp"?"background:var(--sun)":""}"></i></span><b>${fmt(v)}</b></div>`).join("")}</div>
           <h2 class="sec">Расходы: греф</h2>${r.comps.length?`<div class="scroll"><table><thead><tr><th>Дата</th><th>Кому</th><th>Стол</th><th class="n">Сумма</th></tr></thead><tbody>${r.comps.map(c=>`<tr><td>${new Date(c.date).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td><b>${esc(c.name)}</b><br><small class="soft">${esc(c.by)}</small></td><td>${esc(tableName(c.table_no))}</td><td class="n">${fmt(c.amount)}</td></tr>`).join("")}<tr><td colspan="3"><b>Итого греф</b></td><td class="n"><b>${fmt(r.comp_total)}</b></td></tr></tbody></table></div>`:`<p class="soft">Грефа не было</p>`}
-          <h2 class="sec">Официанты: заработок ${esc(r.waiter_pct)}%</h2>${r.waiters.length?`<div class="scroll"><table><thead><tr><th>Имя</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Выручка</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiters.map(w=>`<tr><td class="wn">${esc(w.name)}</td><td class="n">${w.orders}</td><td class="n">${w.guests}</td><td class="n">${fmt(w.total)}</td><td class="n"><b style="color:var(--g2)">${fmt(w.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Нет данных</p>`}
+          <h2 class="sec">Официанты: заработок ${esc(r.waiter_pct)}%</h2>${r.waiters.length?`<div class="scroll"><table><thead><tr><th>Имя</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Выручка, сум</th><th class="n">Заработал, сум</th></tr></thead><tbody>${r.waiters.map(w=>`<tr><td class="wn">${esc(w.name)}</td><td class="n">${w.orders}</td><td class="n">${w.guests}</td><td class="n">${num(w.total)}</td><td class="n"><b style="color:var(--g2)">${num(w.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Нет данных</p>`}
           ${r.days.length>1&&r.waiter_days.length?`<h2 class="sec">Заработок официантов по дням</h2><div class="scroll"><table><thead><tr><th>День</th><th>Официант</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiter_days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString(I18N.loc(),{weekday:"short",day:"numeric",month:"short"})}</td><td>${esc(d.name)}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n"><b>${fmt(d.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
           ${r.days.length>1?`<h2 class="sec">По дням</h2><div class="scroll"><table><thead><tr><th>День</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Сумма</th></tr></thead><tbody>${r.days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString(I18N.loc(),{weekday:"short",day:"numeric",month:"short"})}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n">${fmt(d.total)}</td></tr>`).join("")}</tbody></table></div>`:""}
         </div>
