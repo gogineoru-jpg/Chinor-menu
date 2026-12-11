@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Меню</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, warm hospitality
+   IDEA a printed tea-house menu card: red cover band, dish list with dotted price leaders
+   PICTURE a laid table seen from the side: plov lagan, teapot with piala, round non bread
+   COLOUR white ground, pomegranate red band, saffron accent, deep plum ink; night plum-black
+   TYPE Unbounded display + Manrope text
+   LAYOUT red band ~30% with name left and picture right; sticky tabs; one column of dishes; order bar at bottom; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16090d);--ink:light-dark(#2a0d15,#f7e9ec);--soft:light-dark(#7a5a62,#c8a9b1);--red:light-dark(#b3123a,#8e0f2f);--red2:light-dark(#8c0c2c,#5c0a1f);--sun:#f2a900;--line:light-dark(#ecdfe2,#3a1a22);--card:light-dark(#fbf5f6,#22111a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:130px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding-left:max(16px,4vw);padding-right:max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--red);color:#fff}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:end;gap:16px;padding-top:28px}
+.top h1{font:700 clamp(32px,6vw,50px)/1.05 Unbounded,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.top p{margin:0 0 6px;color:#ffe3ea}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 26px;font-size:14px}
+.meta a{color:#fff}
+.open{display:inline-flex;align-items:center;gap:6px;background:#ffffff24;border-radius:99px;padding:4px 12px}
+.open i{width:8px;height:8px;border-radius:50%;background:#7dff9b}
+.scene{display:block;width:100%;height:auto;max-height:240px}
+.sample{font-size:13px;color:#ffd3de;margin:0;padding:6px 0 10px}
+@media(max-width:600px){.top .wrap{grid-template-columns:1fr}.scene{max-height:170px;order:-1}.meta{margin-bottom:6px}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1 id="cName">Меню</h1>
+      <p id="cSub"></p>
+      <div class="meta">
+        <span class="open" id="cHoursW"><i></i>Открыто: <span id="cHours"></span></span>
+        <span id="cAddr"></span>
+        <a id="cPhone" href="#"></a>
+      </div>
+    </div>
+    <svg class="scene" viewBox="0 0 420 230" aria-hidden="true">
+      <defs>
+        <linearGradient id="lag" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd9ea"/></linearGradient>
+        <linearGradient id="rice" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#e59a1c"/></linearGradient>
+        <linearGradient id="pot" x1="0" x2="1"><stop offset="0" stop-color="#2f6fd1"/><stop offset="1" stop-color="#173f86"/></linearGradient>
+        <radialGradient id="non" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#f6c77a"/><stop offset="1" stop-color="#b86a24"/></radialGradient>
+      </defs>
+      <rect x="0" y="196" width="420" height="34" fill="#8c0c2c"/>
+      <rect x="0" y="192" width="420" height="6" fill="#d23a5c"/>
+      <!-- non bread -->
+      <ellipse cx="62" cy="194" rx="56" ry="10" fill="#00000030"/>
+      <ellipse cx="62" cy="178" rx="54" ry="18" fill="url(#non)"/>
+      <ellipse cx="62" cy="176" rx="26" ry="8" fill="#e6a85a"/>
+      <g fill="#8a4a16" id="dots"></g>
+      <!-- lagan with plov -->
+      <ellipse cx="215" cy="196" rx="96" ry="10" fill="#00000035"/>
+      <path d="M118 168 Q215 214 312 168 Z" fill="url(#lag)"/>
+      <ellipse cx="215" cy="168" rx="97" ry="14" fill="#f4f7fb"/>
+      <path d="M140 168 Q170 108 215 104 Q262 108 290 168 Z" fill="url(#rice)"/>
+      <g id="grains"></g>
+      <ellipse cx="200" cy="120" rx="16" ry="9" fill="#7a3b1c"/>
+      <ellipse cx="232" cy="126" rx="14" ry="8" fill="#8f4722"/>
+      <path d="M180 140 l12 4 M246 142 l-10 6 M214 136 l2 10" stroke="#ff7a1a" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="215" cy="110" r="9" fill="#efe6cf"/><path d="M215 101 v18 M206 110 h18" stroke="#d7c9a6" stroke-width="2"/>
+      <!-- teapot and piala -->
+      <ellipse cx="365" cy="196" rx="46" ry="7" fill="#00000035"/>
+      <path d="M332 190 Q326 150 352 140 L382 140 Q406 150 400 190 Z" fill="url(#pot)"/>
+      <path d="M340 160 Q366 170 394 160" stroke="#fff" stroke-width="3" fill="none" opacity=".8"/>
+      <path d="M335 170 Q312 158 306 138" stroke="#173f86" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M398 150 Q416 160 404 180" stroke="#173f86" stroke-width="6" fill="none"/>
+      <rect x="352" y="130" width="30" height="12" rx="4" fill="#2f6fd1"/>
+      <circle cx="367" cy="126" r="5" fill="#f2a900"/>
+      <path d="M296 192 Q290 172 300 168 L322 168 Q330 172 326 192 Z" fill="#fff"/>
+      <path d="M298 176 h26" stroke="#2f6fd1" stroke-width="3"/>
+      <path d="M352 176 h0" stroke="#fff"/>
+      <path d="M300 160 q4 -10 0 -18 M314 160 q4 -10 0 -18" stroke="#ffffffa0" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="wrap" style="height:14px"></div>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.search{display:flex;align-items:center;gap:8px;padding-top:12px}
+.search input{flex:1;font:inherit;font-size:16px;height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);color:var(--ink)}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;height:40px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:transparent;font-weight:700;font-size:15px;white-space:nowrap}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<nav class="bar">
+  <div class="wrap">
+    <div class="search"><input id="q" type="search" placeholder="Поиск блюда…" autocomplete="off" aria-label="Поиск по меню"></div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+</nav>
+
+<style>
+main{padding-top:8px}
+.cat h2{font:700 26px/1.1 Unbounded,sans-serif;letter-spacing:-.02em;margin:28px 0 4px}
+.cat>p{margin:0 0 8px;color:var(--soft);font-size:14px}
+.item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:start;padding:16px 0;border-bottom:1px solid var(--line)}
+.ic{width:64px;height:64px;border-radius:16px;display:grid;place-items:center}
+.ic svg{width:40px;height:40px}
+.nm{display:flex;align-items:baseline;gap:8px;font-weight:800;font-size:17px;line-height:1.25}
+.nm::after{content:"";flex:1;border-bottom:2px dotted var(--line);transform:translateY(-4px);min-width:12px}
+.ds{margin:4px 0 6px;color:var(--soft);font-size:14px}
+.tg{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.tg span{padding:1px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.tg .hit{background:var(--sun);color:#2a0d15;border-color:var(--sun);font-weight:700}
+.pr{text-align:right;display:grid;justify-items:end;gap:8px}
+.pr b{white-space:nowrap;font-size:17px}
+.pr small{display:block;color:var(--soft);font-size:13px;white-space:nowrap;font-weight:400}
+.add{height:40px;min-width:44px;padding:0 14px;border-radius:12px;border:0;background:var(--red);color:#fff;font-weight:800}
+.qty{display:flex;align-items:center;border-radius:12px;background:var(--red);color:#fff}
+.qty button{width:40px;height:40px;border:0;background:none;color:#fff;font-size:20px;font-weight:800}
+.qty span{min-width:20px;text-align:center;font-weight:800}
+.off{opacity:.45}
+.ic.ph{padding:0;border:0;overflow:hidden;cursor:zoom-in;background:var(--card)}
+.ic img{width:100%;height:100%;object-fit:cover;display:block}
+.item.big{grid-template-columns:96px minmax(0,1fr) auto}
+.item.big .ic{width:96px;height:96px}
+.lb{position:fixed;inset:0;z-index:30;background:#000d;display:none;align-items:center;justify-content:center;padding:16px}
+.lb.show{display:flex}
+.lb figure{margin:0;max-width:720px;width:100%;color:#fff}
+.lb img{width:100%;max-height:75vh;object-fit:contain;border-radius:14px;display:block}
+.lb figcaption{display:flex;justify-content:space-between;gap:12px;padding-top:10px;font-weight:800}
+.empty{padding:40px 0;text-align:center;color:var(--soft)}
+@media(max-width:420px){.item.big{grid-template-columns:76px minmax(0,1fr) auto}.item.big .ic{width:76px;height:76px}.item{grid-template-columns:48px minmax(0,1fr) auto;gap:10px}.ic{width:48px;height:48px;border-radius:12px}.ic svg{width:30px;height:30px}}
+</style>
+<main class="wrap" id="menu"><p class="empty" id="loading">Загружаем меню…</p></main>
+<div class="lb" id="lb" role="dialog" aria-label="Фото блюда"><figure><img id="lbImg" alt=""><figcaption><span id="lbName"></span><span id="lbPrice"></span></figcaption></figure></div>
+
+<style>
+footer{color:var(--soft);font-size:14px;padding:32px 0 8px}
+</style>
+<footer class="wrap">
+  <p id="cFoot"></p>
+  <p id="cSvc"></p>
+</footer>
+
+<style>
+.ord{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:10px max(16px,4vw) calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);display:none}
+.ord.show{display:block}
+.ord button.main{width:100%;max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;height:52px;border:0;border-radius:14px;background:var(--sun);color:#2a0d15;padding:0 18px;font-weight:800;font-size:16px}
+.sheet{position:fixed;inset:0;z-index:20;background:#0008;display:none;align-items:flex-end;justify-content:center}
+.sheet.show{display:flex}
+.panel{background:var(--bg);color:var(--ink);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px max(16px,4vw) calc(20px + env(safe-area-inset-bottom,0px))}
+.panel h3{font:700 24px/1.1 Unbounded,sans-serif;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.x{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;font-size:20px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .qty{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.row .qty button{color:var(--ink)}
+.row b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sum{display:grid;gap:4px;padding:14px 0;font-size:15px}
+.sum div{display:flex;justify-content:space-between}
+.sum .tot{font-size:20px;font-weight:800}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts button{flex:1 1 160px;height:48px;border-radius:12px;font-weight:800;border:1.5px solid var(--line);background:none}
+.acts .pri{background:var(--red);border-color:var(--red);color:#fff}
+.note{font-size:13px;color:var(--soft);margin:10px 0 0}
+.waiter{display:none;text-align:center;padding:10px 0}
+.waiter.show{display:block}
+.waiter big{display:block;font:700 34px/1.1 Unbounded,sans-serif;margin:6px 0}
+</style>
+<div class="ord" id="ord"><button class="main" id="openOrd"><span id="ordCount">Заказ</span><span id="ordSum"></span></button></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Ваш заказ">
+  <div class="panel">
+    <h3>Ваш заказ <button class="x" id="close" aria-label="Закрыть">✕</button></h3>
+    <div id="rows"></div>
+    <div class="sum" id="sum"></div>
+    <div class="acts">
+      <button class="pri" id="show">Показать официанту</button>
+      <button id="copy">Скопировать</button>
+      <button id="clear">Очистить</button>
+    </div>
+    <div class="waiter" id="waiter"><span>Стол №</span><big id="tbl">—</big><span>Покажите этот экран официанту</span></div>
+    <p class="note" id="note">Заказ не отправляется автоматически — это список для официанта.</p>
+  </div>
+</div>
+
+<script>
+{
+const COLORS=["#ffe0b3","#ffd6c2","#d9f2c4","#f7dfb8","#cfe3ff","#ffd3e0"];
+const ICONKEYS=["hot","soup","salad","bake","drink","sweet"];
+let CATS=[],MENU=[],SET={},SERVICE=0;
+const TAG={hit:["hit","Хит"],veg:["","Без мяса"],hot:["","Острое"],new:["hit","Новинка"]};
+const ICON={
+ hot:'<svg viewBox="0 0 40 40"><path d="M4 22h32q-2 12-16 12T4 22z" fill="#b3123a"/><path d="M8 22q4-12 12-12t12 12z" fill="#e59a1c"/><circle cx="18" cy="15" r="3" fill="#7a3b1c"/></svg>',
+ soup:'<svg viewBox="0 0 40 40"><path d="M4 18h32q-2 16-16 16T4 18z" fill="#b3123a"/><ellipse cx="20" cy="18" rx="16" ry="4" fill="#e8762a"/><path d="M14 12q2-4 0-8M22 12q2-4 0-8" stroke="#b3123a" stroke-width="2" fill="none"/></svg>',
+ salad:'<svg viewBox="0 0 40 40"><path d="M4 20h32q-2 14-16 14T4 20z" fill="#2f8a3a"/><circle cx="14" cy="18" r="5" fill="#e23b3b"/><circle cx="25" cy="17" r="5" fill="#e23b3b"/><path d="M18 14q2-6 8-6" stroke="#2f8a3a" stroke-width="3" fill="none"/></svg>',
+ bake:'<svg viewBox="0 0 40 40"><ellipse cx="20" cy="22" rx="17" ry="11" fill="#c47a2c"/><ellipse cx="20" cy="21" rx="8" ry="5" fill="#e6a85a"/></svg>',
+ drink:'<svg viewBox="0 0 40 40"><path d="M7 16h20q0 16-10 16T7 16z" fill="#2f6fd1"/><path d="M27 19q7 0 5 7-1 3-7 3" stroke="#2f6fd1" stroke-width="3" fill="none"/><path d="M13 12q2-4 0-8M19 12q2-4 0-8" stroke="#2f6fd1" stroke-width="2" fill="none"/></svg>',
+ sweet:'<svg viewBox="0 0 40 40"><path d="M6 24l14-14 14 14z" fill="#d98b2b"/><path d="M6 24h28v8H6z" fill="#b3123a"/><path d="M10 24l10-10 10 10" stroke="#f4cf7a" stroke-width="2" fill="none"/></svg>'
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n.toLocaleString("ru-RU").replace(/ /g," ")+" сум";
+let cart={};
+try{cart=JSON.parse(localStorage.getItem("cafe-cart")||"{}")||{}}catch(e){cart={}}
+const save=()=>{try{localStorage.setItem("cafe-cart",JSON.stringify(cart))}catch(e){}};
+const $=id=>document.getElementById(id);
+
+// scene decoration
+{let s=7,r=()=>(s=s*16807%2147483647)/2147483647;
+ $("dots").innerHTML=Array.from({length:14},()=>{const a=r()*6.28,d=10+r()*12;return `<circle cx="${(62+Math.cos(a)*d*1.9).toFixed(1)}" cy="${(176+Math.sin(a)*d*.55).toFixed(1)}" r="1.4"/>`}).join("");
+ $("grains").innerHTML=Array.from({length:40},()=>{const x=150+r()*130,y=118+r()*46;return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="3" ry="1.2" fill="#fff2c4" opacity=".7" transform="rotate(${(r()*180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`}).join("")}
+
+
+function ctrl(m){
+  if(m.off)return `<span class="tg"><span>Нет в наличии</span></span>`;
+  const q=cart[m.id]||0;
+  return q?`<div class="qty"><button data-m="${m.id}" aria-label="Убрать">−</button><span>${q}</span><button data-p="${m.id}" aria-label="Добавить">+</button></div>`
+          :`<button class="add" data-p="${m.id}" aria-label="Добавить ${esc(m.n)}">+ Добавить</button>`;
+}
+function render(){
+  const q=$("q").value.trim().toLowerCase();
+  const html=CATS.map(c=>{
+    const items=MENU.filter(m=>m.c===c.id&&(!q||(m.n+" "+m.d).toLowerCase().includes(q)));
+    if(!items.length)return "";
+    return `<section class="cat" id="${c.id}"><h2>${esc(c.name)}</h2>${c.note?`<p>${esc(c.note)}</p>`:""}`+
+      items.map(m=>`<div class="item${m.off?" off":""}${m.photo?" big":""}">
+        ${m.photo?`<button class="ic ph" data-ph="${m.id}" aria-label="Фото: ${esc(m.n)}"><img src="${m.photo}" alt="${esc(m.n)}" loading="lazy"></button>`:`<div class="ic" style="background:${c.color}">${ICON[c.icon]||""}</div>`}
+        <div><div class="nm">${esc(m.n)}</div>${m.d?`<p class="ds">${esc(m.d)}</p>`:""}
+          <div class="tg">${m.t.filter(t=>TAG[t]).map(t=>`<span class="${TAG[t][0]}">${TAG[t][1]}</span>`).join("")}</div></div>
+        <div class="pr"><b>${fmt(m.p)}<small>${esc(m.w)}</small></b>${ctrl(m)}</div></div>`).join("")+`</section>`;
+  }).join("");
+  $("menu").innerHTML=html||`<p class="empty">Ничего не нашлось по запросу «${esc(q)}»</p>`;
+  renderOrder();
+}
+function totals(){
+  let n=0,s=0;for(const m of MENU){const k=cart[m.id]||0;n+=k;s+=k*m.p}
+  const svc=Math.round(s*SERVICE);return {n,s,svc,all:s+svc};
+}
+const plural=n=>n%10==1&&n%100!=11?"позиция":[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?"позиции":"позиций";
+function renderOrder(){
+  const t=totals();
+  $("ord").classList.toggle("show",t.n>0);
+  $("ordCount").textContent=`Заказ · ${t.n} ${plural(t.n)}`;
+  $("ordSum").textContent=fmt(t.s);
+  const list=MENU.filter(m=>cart[m.id]);
+  $("rows").innerHTML=list.length?list.map(m=>`<div class="row"><span>${esc(m.n)}</span><div class="qty"><button data-m="${m.id}" aria-label="Убрать">−</button><span>${cart[m.id]}</span><button data-p="${m.id}" aria-label="Добавить">+</button></div><b>${fmt(cart[m.id]*m.p)}</b></div>`).join(""):`<p class="empty">Пока пусто — добавьте блюда из меню.</p>`;
+  $("sum").innerHTML=`<div><span>Блюда</span><span>${fmt(t.s)}</span></div>${t.svc?`<div><span>Обслуживание ${Math.round(SERVICE*1000)/10}%</span><span>${fmt(t.svc)}</span></div>`:""}<div class="tot"><span>Итого</span><span>${fmt(t.all)}</span></div>`;
+  if(!t.n)$("sheet").classList.remove("show");
+}
+function change(id,d){
+  cart[id]=Math.max(0,(cart[id]||0)+d);if(!cart[id])delete cart[id];
+  save();render();
+}
+document.addEventListener("click",e=>{
+  const p=e.target.closest("[data-p]"),m=e.target.closest("[data-m]"),c=e.target.closest("[data-c]");
+  if(p)change(p.dataset.p,1);
+  if(m)change(m.dataset.m,-1);
+  const ph=e.target.closest("[data-ph]");
+  if(ph){const it=MENU.find(x=>x.id===ph.dataset.ph);if(it){$("lbImg").src=it.photo;$("lbImg").alt=it.n;$("lbName").textContent=it.n;$("lbPrice").textContent=fmt(it.p);$("lb").classList.add("show")}}
+  if(e.target.closest("#lb"))$("lb").classList.remove("show");
+  if(c){$("q").value="";render();const el=$(c.dataset.c);if(el)el.scrollIntoView({behavior:"smooth"})}
+});
+$("q").addEventListener("input",render);
+$("openOrd").onclick=()=>{$("waiter").classList.remove("show");$("sheet").classList.add("show")};
+$("close").onclick=()=>$("sheet").classList.remove("show");
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")$("sheet").classList.remove("show")});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("sheet").classList.remove("show");$("lb").classList.remove("show")}});
+$("clear").onclick=()=>{cart={};save();render()};
+$("show").onclick=()=>{
+  const tbl=(location.hash.match(/^#table(\d+)$/)||[])[1];
+  $("tbl").textContent=tbl||"—";$("waiter").classList.add("show");
+  $("waiter").scrollIntoView({behavior:"smooth",block:"nearest"});
+};
+$("copy").onclick=async()=>{
+  const t=totals();
+  const txt=MENU.filter(m=>cart[m.id]).map(m=>`${m.n} × ${cart[m.id]} — ${fmt(cart[m.id]*m.p)}`).join("\n")+`\nИтого с обслуживанием: ${fmt(t.all)}`;
+  try{await navigator.clipboard.writeText(txt);$("note").textContent="Список скопирован — можно отправить в Telegram."}
+  catch(err){$("note").textContent="Не удалось скопировать. Покажите экран официанту."}
+};
+
+// active tab follows scroll
+const tabObs=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){
+  document.querySelectorAll(".tabs button").forEach(b=>{const on=b.dataset.c===en.target.id;b.classList.toggle("on",on);if(on)b.scrollIntoView({block:"nearest",inline:"nearest"})})}
+},{rootMargin:"-140px 0px -60% 0px"});
+const mo=new MutationObserver(()=>document.querySelectorAll(".cat").forEach(s=>tabObs.observe(s)));
+mo.observe($("menu"),{childList:true});
+async function load(){
+  try{
+    const r=await fetch("/api/menu",{cache:"no-store"});
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    SET=d.settings||{};
+    SERVICE=(parseFloat(SET.service)||0)/100;
+    CATS=d.categories.map((c,i)=>({id:"c"+c.id,name:c.name,note:c.note,color:COLORS[i%COLORS.length],icon:ICONKEYS[i%ICONKEYS.length]}));
+    MENU=d.items.map(i=>({id:"d"+i.id,c:"c"+i.category_id,n:i.name,d:i.description,w:i.weight,p:i.price,t:i.tags,off:!i.available,photo:i.photo_id?"/img/"+Number(i.photo_id):""}));
+    for(const k in cart)if(!MENU.some(m=>m.id===k&&!m.off))delete cart[k];
+    document.title=SET.name||"Меню";
+    $("cName").textContent=SET.name||"Меню";
+    $("cSub").textContent=SET.subtitle||"";
+    $("cHours").textContent=SET.hours||"";$("cHoursW").style.display=SET.hours?"":"none";
+    $("cAddr").textContent=SET.address||"";
+    $("cPhone").textContent=SET.phone||"";$("cPhone").href="tel:"+(SET.phone||"").replace(/[^+\d]/g,"");
+    $("cFoot").textContent=SET.footer||"";
+    $("cSvc").textContent=SERVICE?`Обслуживание ${Math.round(SERVICE*1000)/10}% добавляется к счёту.`:"";
+    $("tabs").innerHTML=CATS.filter(c=>MENU.some(m=>m.c===c.id)).map(c=>`<button data-c="${c.id}">${esc(c.name)}</button>`).join("");
+    render();
+  }catch(err){$("menu").innerHTML='<p class="empty">Не удалось загрузить меню. Обновите страницу.</p>'}
+}
+load();
+}
+</script>
+</body>
+</html>

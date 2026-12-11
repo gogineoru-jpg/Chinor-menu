@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Админка меню</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16090d);--ink:light-dark(#2a0d15,#f7e9ec);--soft:light-dark(#7a5a62,#c8a9b1);--red:light-dark(#b3123a,#a3123a);--sun:#f2a900;--line:light-dark(#ecdfe2,#3a1a22);--card:light-dark(#fbf5f6,#22111a);--ok:#1f9d55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(16px,4vw)}
+h1,h2{font-family:Unbounded,sans-serif;letter-spacing:-.02em;line-height:1.1}
+input,select,textarea{font-size:16px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;width:100%}
+textarea{min-height:80px;resize:vertical}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
+.btn{height:44px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:none;font-weight:800;white-space:nowrap}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.dan{color:var(--red);border-color:var(--red)}
+.hide{display:none!important}
+.msg{min-height:22px;font-size:14px;color:var(--red);margin:8px 0 0}
+
+/* вход */
+.login{min-height:100svh;display:grid;place-items:center;background:var(--red);padding:16px}
+.login form{background:var(--bg);border-radius:20px;padding:28px;width:100%;max-width:380px}
+.login h1{margin:0 0 6px;font-size:26px}
+.login p{margin:0;color:var(--soft);font-size:14px}
+
+/* шапка */
+.top{background:var(--red);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:16px;padding-bottom:16px}
+.top h1{margin:0;font-size:22px}
+.top a,.top button{color:#fff;border-color:#ffffff60}
+.top .r{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;padding:14px 0;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:4}
+.tabs button{flex:none;height:42px;padding:0 18px;border-radius:99px;border:1.5px solid var(--line);background:none;font-weight:800}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* блюда */
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:16px 0}
+.tools input,.tools select{flex:1 1 180px;width:auto}
+.cat-h{font:700 20px/1.1 Unbounded,sans-serif;margin:22px 0 4px}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) 150px 110px auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.th{width:64px;height:64px;border-radius:14px;background:var(--card);border:1.5px dashed var(--line);display:grid;place-items:center;overflow:hidden;font-size:12px;color:var(--soft);text-align:center;line-height:1.2}
+.th img{width:100%;height:100%;object-fit:cover}
+.nm b{display:block;line-height:1.25}
+.nm small{color:var(--soft)}
+.price{position:relative}
+.price input{padding-right:44px;text-align:right;font-variant-numeric:tabular-nums}
+.price span{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--soft);pointer-events:none}
+.price.saved input{border-color:var(--ok)}
+.sw{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;margin:0}
+.sw input{appearance:none;width:46px;height:28px;border-radius:99px;background:var(--line);position:relative;padding:0;border:0;flex:none;cursor:pointer}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--ok)}
+.sw input:checked::after{left:21px}
+@media(max-width:700px){.row{grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"t n e" "t p s"}.row .th{grid-area:t;width:56px;height:56px}.row .nm{grid-area:n}.row .price{grid-area:p}.row .sw{grid-area:s}.row .ed{grid-area:e}}
+.empty{padding:30px 0;color:var(--soft);text-align:center}
+
+/* окно редактирования */
+.modal{position:fixed;inset:0;background:#0009;z-index:20;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+.modal.show{display:flex}
+.box{background:var(--bg);border-radius:20px;padding:22px;width:100%;max-width:560px}
+.box h2{margin:0 0 6px;font-size:22px}
+.photo{display:grid;grid-template-columns:140px minmax(0,1fr);gap:14px;align-items:center;margin-top:10px}
+.photo .th{width:140px;height:140px;border-radius:18px;font-size:13px}
+.photo .bt{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.photo small{color:var(--soft);font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.tags{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:4px}
+.tags label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;font-size:15px}
+.tags input{width:20px;height:20px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.acts .sp{flex:1}
+@media(max-width:480px){.photo{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
+
+/* категории и настройки */
+.crow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.5fr) 80px auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+@media(max-width:700px){.crow{grid-template-columns:minmax(0,1fr) 80px;}.crow .note{grid-column:1/-1}}
+.form{max-width:560px;padding-bottom:40px}
+.qr{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:10px}
+.qr #qrBox{background:#fff;padding:12px;border-radius:12px;width:max-content}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;z-index:40;display:none}
+.toast.show{display:block}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="login" id="loginView">
+  <form id="loginForm">
+    <h1>Админка меню</h1>
+    <p>Введите пароль администратора</p>
+    <label for="pw">Пароль</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <p class="msg" id="loginMsg"></p>
+    <button class="btn pri" style="width:100%">Войти</button>
+  </form>
+</section>
+
+<div id="app" class="hide">
+  <header class="top"><div class="wrap">
+    <h1 id="title">Меню</h1>
+    <div class="r"><a class="btn" href="/" target="_blank" style="display:inline-flex;align-items:center;text-decoration:none">Открыть меню</a><button class="btn" id="logout">Выйти</button></div>
+  </div></header>
+  <div class="wrap">
+    <nav class="tabs" id="tabs">
+      <button data-t="items" class="on">Блюда</button>
+      <button data-t="cats">Категории</button>
+      <button data-t="settings">Кафе и QR</button>
+    </nav>
+
+    <section id="t-items">
+      <div class="tools">
+        <input id="q" type="search" placeholder="Поиск блюда">
+        <select id="fCat"></select>
+        <button class="btn pri" id="addItem">+ Новое блюдо</button>
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <section id="t-cats" class="hide">
+      <p style="color:var(--soft);margin:16px 0 0">Порядок — число: чем меньше, тем выше в меню.</p>
+      <div id="cats"></div>
+      <h2 style="font-size:18px;margin:24px 0 0">Новая категория</h2>
+      <div class="crow">
+        <input id="ncName" placeholder="Название, например «Завтраки»">
+        <input id="ncNote" class="note" placeholder="Подпись (необязательно)">
+        <input id="ncSort" type="number" value="10" aria-label="Порядок">
+        <button class="btn pri" id="ncAdd">Добавить</button>
+      </div>
+    </section>
+
+    <section id="t-settings" class="hide">
+      <form class="form" id="setForm">
+        <label for="s_name">Название кафе</label><input id="s_name" name="name">
+        <label for="s_subtitle">Подзаголовок</label><input id="s_subtitle" name="subtitle">
+        <label for="s_address">Адрес</label><input id="s_address" name="address">
+        <div class="two">
+          <div><label for="s_phone">Телефон</label><input id="s_phone" name="phone"></div>
+          <div><label for="s_hours">Часы работы</label><input id="s_hours" name="hours" placeholder="09:00–23:00"></div>
+        </div>
+        <label for="s_service">Обслуживание, %</label><input id="s_service" name="service" type="number" min="0" max="50" step="0.5">
+        <label for="s_footer">Текст внизу меню</label><textarea id="s_footer" name="footer"></textarea>
+        <div class="acts"><button class="btn pri">Сохранить</button></div>
+      </form>
+      <div class="form">
+        <h2 style="font-size:20px;margin:10px 0 0">QR-код для стола</h2>
+        <p style="color:var(--soft);margin:4px 0 0">Гость сканирует код — открывается меню, а номер стола виден официанту в заказе.</p>
+        <div class="two">
+          <div><label for="qrTable">Номер стола</label><input id="qrTable" type="number" min="1" value="1"></div>
+          <div style="display:flex;align-items:flex-end"><button class="btn pri" id="qrMake" type="button">Сделать QR</button></div>
+        </div>
+        <div class="qr"><div id="qrBox" class="hide"></div><div><p id="qrUrl" style="word-break:break-all"></p><a class="btn hide" id="qrDl" download="qr.png" style="display:inline-flex;align-items:center;text-decoration:none">Скачать PNG</a></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <form class="box" id="itemForm">
+    <h2 id="mTitle">Блюдо</h2>
+    <div class="photo">
+      <div class="th" id="mPhoto">Нет фото</div>
+      <div class="bt">
+        <label class="btn" style="display:inline-flex;align-items:center;margin:0;font-size:16px">Загрузить фото<input type="file" id="mFile" accept="image/*" class="hide"></label>
+        <button type="button" class="btn dan hide" id="mNoPhoto">Убрать фото</button>
+        <small>JPG или PNG. Большие фото сожмутся автоматически.</small>
+      </div>
+    </div>
+    <label for="mCat">Категория</label><select id="mCat" required></select>
+    <label for="mName">Название</label><input id="mName" required maxlength="150" placeholder="Плов ташкентский">
+    <label for="mDesc">Описание</label><textarea id="mDesc" placeholder="Состав, подача"></textarea>
+    <div class="two">
+      <div><label for="mPrice">Цена, сум</label><input id="mPrice" type="number" min="0" step="500" required></div>
+      <div><label for="mWeight">Вес / объём</label><input id="mWeight" placeholder="400 г"></div>
+    </div>
+    <label>Метки</label>
+    <div class="tags">
+      <label><input type="checkbox" value="hit">Хит</label>
+      <label><input type="checkbox" value="new">Новинка</label>
+      <label><input type="checkbox" value="veg">Без мяса</label>
+      <label><input type="checkbox" value="hot">Острое</label>
+    </div>
+    <div class="two">
+      <div><label for="mSort">Порядок</label><input id="mSort" type="number" value="0"></div>
+      <div style="display:flex;align-items:flex-end"><label class="sw" style="margin-bottom:8px"><input type="checkbox" id="mAvail" checked>В наличии</label></div>
+    </div>
+    <p class="msg" id="mMsg"></p>
+    <div class="acts">
+      <button type="button" class="btn dan hide" id="mDel">Удалить</button>
+      <span class="sp"></span>
+      <button type="button" class="btn" id="mCancel">Отмена</button>
+      <button class="btn pri" id="mSave">Сохранить</button>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Number(n||0).toLocaleString("ru-RU").replace(/ /g," ");
+let token=localStorage.getItem("menuToken")||"";
+let D={settings:{},categories:[],items:[]};
+let edit=null, newPhoto=null, photoId=null;
+
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
+
+async function api(path,opt={}){
+  const h=opt.body instanceof FormData?{}:{"Content-Type":"application/json"};
+  if(token)h.Authorization="Bearer "+token;
+  const r=await fetch(path,{...opt,headers:h});
+  if(r.status===401&&path!=="/api/login"){logout();throw new Error("Нужно войти заново")}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof j.detail==="string"?j.detail:"Ошибка "+r.status);
+  return j;
+}
+
+/* ---- вход ---- */
+$("loginForm").onsubmit=async e=>{
+  e.preventDefault();$("loginMsg").textContent="";
+  try{const j=await api("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value})});
+    token=j.token;localStorage.setItem("menuToken",token);$("pw").value="";start();}
+  catch(err){$("loginMsg").textContent=err.message}
+};
+function logout(){token="";localStorage.removeItem("menuToken");$("app").classList.add("hide");$("loginView").classList.remove("hide")}
+$("logout").onclick=logout;
+
+async function start(){
+  $("loginView").classList.add("hide");$("app").classList.remove("hide");
+  await reload();
+}
+async function reload(){
+  D=await api("/api/menu");
+  $("title").textContent=D.settings.name||"Меню";
+  const opts=D.categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  const cur=$("fCat").value;
+  $("fCat").innerHTML=`<option value="">Все категории</option>`+opts;$("fCat").value=cur;
+  $("mCat").innerHTML=opts;
+  renderItems();renderCats();fillSettings();
+}
+
+/* ---- вкладки ---- */
+$("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  ["items","cats","settings"].forEach(t=>$("t-"+t).classList.toggle("hide",t!==b.dataset.t));};
+
+/* ---- блюда ---- */
+function thumb(i){return i.photo_id?`<img src="/img/${Number(i.photo_id)}" alt="" loading="lazy">`:"Нет фото"}
+function renderItems(){
+  const q=$("q").value.trim().toLowerCase(),fc=$("fCat").value;
+  let html="";
+  for(const c of D.categories){
+    if(fc&&String(c.id)!==fc)continue;
+    const its=D.items.filter(i=>i.category_id===c.id&&(!q||i.name.toLowerCase().includes(q)));
+    if(!its.length&&q)continue;
+    html+=`<h2 class="cat-h">${esc(c.name)}</h2>`+(its.length?its.map(i=>`
+      <div class="row" data-id="${i.id}">
+        <div class="th">${thumb(i)}</div>
+        <div class="nm"><b>${esc(i.name)}</b><small>${esc(i.weight)}</small></div>
+        <div class="price"><input type="number" min="0" step="500" value="${Number(i.price)}" data-price="${i.id}" aria-label="Цена ${esc(i.name)}"><span>сум</span></div>
+        <label class="sw"><input type="checkbox" data-av="${i.id}" ${i.available?"checked":""}>${i.available?"Есть":"Нет"}</label>
+        <button class="btn ed" data-edit="${i.id}">Изменить</button>
+      </div>`).join(""):`<p class="empty">В этой категории пока нет блюд</p>`);
+  }
+  $("list").innerHTML=html||`<p class="empty">Ничего не найдено</p>`;
+}
+$("q").oninput=renderItems;$("fCat").onchange=renderItems;
+
+$("list").addEventListener("change",async e=>{
+  const p=e.target.dataset.price,a=e.target.dataset.av;
+  try{
+    if(p){const v=Math.max(0,parseInt(e.target.value)||0);const it=await api("/api/admin/items/"+p,{method:"PATCH",body:JSON.stringify({price:v})});
+      Object.assign(D.items.find(x=>x.id==p),it);const w=e.target.parentElement;w.classList.add("saved");setTimeout(()=>w.classList.remove("saved"),1500);toast("Цена сохранена: "+fmt(v)+" сум")}
+    if(a){const it=await api("/api/admin/items/"+a,{method:"PATCH",body:JSON.stringify({available:e.target.checked})});
+      Object.assign(D.items.find(x=>x.id==a),it);e.target.parentElement.lastChild.textContent=it.available?"Есть":"Нет";toast(it.available?"Блюдо снова в меню":"Отмечено: нет в наличии")}
+  }catch(err){toast(err.message)}
+});
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-edit]");if(b)openItem(D.items.find(i=>i.id==b.dataset.edit))});
+$("addItem").onclick=()=>{if(!D.categories.length){toast("Сначала создайте категорию");return}openItem(null)};
+
+function showPhoto(){
+  const box=$("mPhoto");
+  if(newPhoto){box.innerHTML=`<img src="${URL.createObjectURL(newPhoto)}" alt="">`}
+  else if(photoId){box.innerHTML=`<img src="/img/${Number(photoId)}" alt="">`}
+  else box.textContent="Нет фото";
+  $("mNoPhoto").classList.toggle("hide",!(newPhoto||photoId));
+}
+function openItem(i){
+  edit=i;newPhoto=null;photoId=i?i.photo_id:null;
+  $("mTitle").textContent=i?"Изменить блюдо":"Новое блюдо";
+  $("mCat").value=i?i.category_id:($("fCat").value||D.categories[0].id);
+  $("mName").value=i?i.name:"";$("mDesc").value=i?i.description:"";
+  $("mPrice").value=i?i.price:"";$("mWeight").value=i?i.weight:"";
+  $("mSort").value=i?i.sort:0;$("mAvail").checked=i?i.available:true;
+  document.querySelectorAll(".tags input").forEach(c=>c.checked=!!i&&i.tags.includes(c.value));
+  $("mDel").classList.toggle("hide",!i);$("mMsg").textContent="";$("mFile").value="";
+  showPhoto();$("modal").classList.add("show");setTimeout(()=>$("mName").focus(),50);
+}
+const closeM=()=>$("modal").classList.remove("show");
+$("mCancel").onclick=closeM;
+$("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeM()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeM()});
+
+// сжимаем фото в браузере до 1200px, JPEG
+function shrink(file){return new Promise((ok,bad)=>{
+  const img=new Image();img.onload=()=>{
+    const k=Math.min(1,1200/Math.max(img.width,img.height));
+    const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    c.toBlob(b=>b?ok(b):bad(new Error("Не удалось обработать фото")),"image/jpeg",.82);URL.revokeObjectURL(img.src)};
+  img.onerror=()=>bad(new Error("Этот файл не открывается как картинка"));img.src=URL.createObjectURL(file);})}
+$("mFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{newPhoto=await shrink(f);showPhoto()}catch(err){$("mMsg").textContent=err.message}};
+$("mNoPhoto").onclick=()=>{newPhoto=null;photoId=null;$("mFile").value="";showPhoto()};
+
+$("itemForm").onsubmit=async e=>{
+  e.preventDefault();$("mSave").disabled=true;$("mMsg").textContent="";
+  try{
+    if(newPhoto){const fd=new FormData();fd.append("file",newPhoto,"photo.jpg");photoId=(await api("/api/admin/photo",{method:"POST",body:fd})).id;newPhoto=null}
+    const body={category_id:+$("mCat").value,name:$("mName").value.trim(),description:$("mDesc").value.trim(),
+      weight:$("mWeight").value.trim(),price:Math.max(0,parseInt($("mPrice").value)||0),sort:parseInt($("mSort").value)||0,
+      available:$("mAvail").checked,photo_id:photoId,tags:[...document.querySelectorAll(".tags input:checked")].map(c=>c.value)};
+    await api(edit?"/api/admin/items/"+edit.id:"/api/admin/items",{method:edit?"PUT":"POST",body:JSON.stringify(body)});
+    closeM();await reload();toast("Сохранено");
+  }catch(err){$("mMsg").textContent=err.message}
+  finally{$("mSave").disabled=false}
+};
+$("mDel").onclick=async()=>{
+  if(!edit||!confirm(`Удалить «${edit.name}» из меню? Это нельзя отменить.`))return;
+  try{await api("/api/admin/items/"+edit.id,{method:"DELETE"});closeM();await reload();toast("Блюдо удалено")}catch(err){$("mMsg").textContent=err.message}
+};
+
+/* ---- категории ---- */
+function renderCats(){
+  $("cats").innerHTML=D.categories.map(c=>`<div class="crow" data-c="${c.id}">
+    <input value="${esc(c.name)}" data-f="name" aria-label="Название"><input class="note" value="${esc(c.note)}" data-f="note" placeholder="Подпись" aria-label="Подпись">
+    <input type="number" value="${Number(c.sort)}" data-f="sort" aria-label="Порядок">
+    <button class="btn" data-save>Сохранить</button><button class="btn dan" data-del>Удалить</button></div>`).join("")||`<p class="empty">Категорий пока нет</p>`;
+}
+$("cats").addEventListener("click",async e=>{
+  const row=e.target.closest(".crow");if(!row)return;const id=row.dataset.c;
+  const val=f=>row.querySelector(`[data-f=${f}]`).value;
+  try{
+    if(e.target.matches("[data-save]")){await api("/api/admin/categories/"+id,{method:"PUT",body:JSON.stringify({name:val("name").trim(),note:val("note").trim(),sort:parseInt(val("sort"))||0})});await reload();toast("Категория сохранена")}
+    if(e.target.matches("[data-del]")){if(!confirm("Удалить категорию?"))return;await api("/api/admin/categories/"+id,{method:"DELETE"});await reload();toast("Категория удалена")}
+  }catch(err){toast(err.message)}
+});
+$("ncAdd").onclick=async()=>{const n=$("ncName").value.trim();if(!n){toast("Введите название");return}
+  try{await api("/api/admin/categories",{method:"POST",body:JSON.stringify({name:n,note:$("ncNote").value.trim(),sort:parseInt($("ncSort").value)||0})});
+    $("ncName").value="";$("ncNote").value="";await reload();toast("Категория добавлена")}catch(err){toast(err.message)}};
+
+/* ---- настройки ---- */
+function fillSettings(){for(const el of $("setForm").elements)if(el.name)el.value=D.settings[el.name]??""}
+$("setForm").onsubmit=async e=>{e.preventDefault();const b={};for(const el of e.target.elements)if(el.name)b[el.name]=el.value.trim();
+  try{await api("/api/admin/settings",{method:"PUT",body:JSON.stringify(b)});await reload();toast("Настройки сохранены")}catch(err){toast(err.message)}};
+
+$("qrMake").onclick=()=>{
+  const n=parseInt($("qrTable").value)||1,url=location.origin+"/#table"+n;
+  const box=$("qrBox");box.innerHTML="";box.classList.remove("hide");
+  if(!window.QRCode){$("qrUrl").textContent=url+" (библиотека QR не загрузилась — сделайте код по этой ссылке в любом генераторе)";return}
+  new QRCode(box,{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+  $("qrUrl").textContent=url;
+  setTimeout(()=>{const c=box.querySelector("canvas");if(c){$("qrDl").href=c.toDataURL("image/png");$("qrDl").download="stol-"+n+".png";$("qrDl").classList.remove("hide")}},100);
+};
+
+if(token)start().catch(()=>{});
+}
+</script>
+</body>
+</html>
