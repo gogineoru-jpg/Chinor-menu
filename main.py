@@ -658,6 +658,7 @@ def tables(db: Session = Depends(get_db), me: Me = Depends(staff)):
         sub, svc, tot = calc(db, o)
         tk = db.scalars(select(Ticket).where(Ticket.order_id == o.id)).all()
         by_table[o.table_no] = {"order_id": o.id, "guests": o.guests, "total": tot, "waiter_name": o.waiter_name,
+                                "waiter_id": o.waiter_id or 0,
                                 "created_at": iso(o.created_at),
                                 "cooking": sum(1 for t in tk if t.status == "new"),
                                 "ready": sum(1 for t in tk if t.status == "done")}

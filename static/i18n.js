@@ -49,6 +49,7 @@
     "Официанту": "Ofitsiantga",
     "Выручка, сум": "Tushum, so'm",
     "Заработал, сум": "Ishlab topdi, so'm",
+    "заказ готов — заберите!": "buyurtma tayyor — olib keting!",
     "Вход для сотрудников": "Xodimlar uchun kirish",
     "Официанты, кухня и администратор": "Ofitsiantlar, oshxona va administrator",
     "Логин (латиницей)": "Login (lotin harflarida)",

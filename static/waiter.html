@@ -156,6 +156,10 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .row2{display:flex;gap:10px;margin-top:16px}
 .row2 .btn{flex:1}
 .msg{color:var(--red);font-weight:700;min-height:20px;margin-top:8px}
+.readybar{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:70;display:flex;align-items:center;gap:10px;background:var(--gold);color:#2a1a00;border-radius:16px;padding:14px 14px 14px 18px;font-weight:800;font-size:17px;box-shadow:0 10px 30px #0004;animation:rb 1s ease-in-out infinite}
+.readybar span{flex:1}
+.readybar button{height:44px;min-width:64px;border:0;border-radius:12px;background:#2a1a00;color:#fff;font-weight:800}
+@keyframes rb{50%{transform:scale(1.02)}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:60;display:none;max-width:90vw;text-align:center}
 .toast.show{display:block}
 .debt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -226,6 +230,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 <!-- диалог -->
 <div class="dlg hide" id="dlg"><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
+<div class="readybar hide" id="readyBar" role="alert"><span></span><button id="readyOk">OK</button></div>
 
 <script src="/static/floor.js?v=1"></script>
 <script>
@@ -251,6 +256,7 @@ async function api(path,opt={}){
   if(!r.ok)throw new Error(typeof j.detail==="string"?j.detail:"Ошибка "+r.status);
   return j;
 }
+document.addEventListener("click",e=>{if(e.target.id==="readyOk")$("readyBar").classList.add("hide")});
 $("bOut").onclick=()=>{localStorage.removeItem("chinorToken");location.replace("/")};
 setInterval(()=>$("clock").textContent=new Date().toLocaleString(I18N.loc(),{weekday:"short",hour:"2-digit",minute:"2-digit"}),1000);
 
@@ -258,8 +264,24 @@ function show(v){["vTables","vOrder","vDebts"].forEach(x=>$(x).classList.toggle(
 
 /* звук «готово» */
 let actx=null;
-function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();[0,.18].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.4,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d+.15);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.16)});if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}}
-document.addEventListener("click",()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}},{once:true});
+// звук «готово»: три серии сигналов + голос + вибрация. Работает на любом экране программы.
+function unlockAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();
+  const b=actx.createBuffer(1,1,22050),s=actx.createBufferSource();s.buffer=b;s.connect(actx.destination);s.start(0)}catch(e){}}
+["touchend","click","keydown"].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
+function beep(){
+  try{unlockAudio();const t0=actx.currentTime,comp=actx.createDynamicsCompressor();comp.connect(actx.destination);
+    for(let r=0;r<3;r++)[0,.16,.32].forEach((d,i)=>{const at=t0+r*.8+d,o=actx.createOscillator(),g=actx.createGain();o.type="square";o.frequency.setValueAtTime([1047,1319,1568][i],at);o.connect(g);g.connect(comp);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.9,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+.14);o.start(at);o.stop(at+.15)})}catch(e){}
+  if(navigator.vibrate)navigator.vibrate([300,120,300,120,300]);
+}
+function sayReady(tables){if(!("speechSynthesis" in window))return;setTimeout(()=>{try{
+  const uzv=I18N.lang==="uz"&&speechSynthesis.getVoices().some(v=>/^uz/i.test(v.lang));
+  const txt=tables.map(t=>uzv?T(tableName(t)):tableName(t)).join(", ")+(uzv?". Buyurtma tayyor":". Заказ готов");
+  const u=new SpeechSynthesisUtterance(txt);u.lang=uzv?"uz-UZ":"ru-RU";u.volume=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},2500)}
+function readyAlert(tables){
+  beep();sayReady(tables);
+  const b=$("readyBar");b.querySelector("span").textContent=tables.map(t=>tableName(t)).join(", ")+": "+T("заказ готов — заберите!");
+  b.classList.remove("hide");
+}
 
 /* столы */
 async function loadMine(){try{const m=await api("/api/my/today");
@@ -269,7 +291,10 @@ async function loadTables(){
   try{
     TABLES=await api("/api/tables");
     const me=localStorage.getItem("chinorName");
-    for(const [t,o] of Object.entries(TABLES.open)){if(o.ready>(readySeen[t]??o.ready)&&o.waiter_name===me){beep();toast(`${tableName(t)}: блюда готовы!`)}readySeen[t]=o.ready}
+    const fresh=[];
+    for(const [t,o] of Object.entries(TABLES.open)){const mine=MY_ID!==null&&o.waiter_id===MY_ID;
+      if(mine&&o.ready>(readySeen[t]??o.ready))fresh.push(+t);readySeen[t]=o.ready}
+    if(fresh.length)readyAlert(fresh);
     const F=window.FLOOR,P=(v,t)=>(v/t*100)+"%";
     let h=F.rooms.map(r=>`<div class="zone ${r.kind}" style="left:${P(r.x,F.w)};top:${P(r.y,F.h)};width:${P(r.w,F.w)};height:${P(r.h,F.h)}">${r.kind==="kitchen"?"<span>Кухня</span>":""}</div>`).join("")
       +F.doors.map(d=>`<div class="door" style="left:${P(d.x,F.w)};top:${P(d.y,F.h)};width:${P(d.w,F.w)};height:${P(d.h,F.h)}"></div>`).join("");
@@ -423,7 +448,8 @@ $("back2").onclick=()=>{show("vTables");loadTables()};
 (async()=>{
   try{MENU=await api("/api/menu")}catch(e){toast(e.message)}
   await loadTables();
-  setInterval(()=>{if(!$("vTables").classList.contains("hide"))loadTables();else if(!$("vOrder").classList.contains("hide")&&ORDER&&$("menuSheet").classList.contains("hide"))api("/api/orders/"+ORDER.id).then(o=>{ORDER=o;renderOrder()}).catch(()=>{})},6000);
+  // столы опрашиваются всегда — уведомление «готово» приходит на любом экране
+  setInterval(()=>{loadTables();if(!$("vOrder").classList.contains("hide")&&ORDER&&$("menuSheet").classList.contains("hide")&&$("dlg").classList.contains("hide"))api("/api/orders/"+ORDER.id).then(o=>{ORDER=o;renderOrder()}).catch(()=>{})},5000);
   setInterval(()=>api("/api/menu").then(m=>MENU=m).catch(()=>{}),60000);
 })();
 }
