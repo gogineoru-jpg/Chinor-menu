@@ -859,6 +859,37 @@ def ticket_undo(tid: int, db: Session = Depends(get_db), me: Me = Depends(kitche
     return {"ok": True}
 
 
+# ---------- удаление заказов (только админ) ----------
+def _delete_orders(db, ids):
+    if not ids:
+        return 0
+    db.execute(delete(OrderItem).where(OrderItem.order_id.in_(ids)))
+    db.execute(delete(Ticket).where(Ticket.order_id.in_(ids)))
+    db.execute(delete(Order).where(Order.id.in_(ids)))
+    db.commit()
+    return len(ids)
+
+
+@app.delete("/api/admin/orders/{oid}", dependencies=[Depends(admin_only)])
+def admin_delete_order(oid: int, db: Session = Depends(get_db)):
+    if not db.get(Order, oid):
+        raise HTTPException(404, "Заказ не найден")
+    _delete_orders(db, [oid])
+    return {"ok": True}
+
+
+class WipeIn(BaseModel):
+    confirm: str
+
+
+@app.post("/api/admin/orders/wipe", dependencies=[Depends(admin_only)])
+def admin_wipe_orders(data: WipeIn, db: Session = Depends(get_db)):
+    if data.confirm.strip().upper() not in ("УДАЛИТЬ", "O'CHIRISH", "OCHIRISH"):
+        raise HTTPException(400, "Для подтверждения впишите слово УДАЛИТЬ")
+    ids = list(db.scalars(select(Order.id)))
+    return {"ok": True, "deleted": _delete_orders(db, ids)}
+
+
 # ---------- отчёты и долги ----------
 def local_today():
     return datetime.now(TZ).strftime("%Y-%m-%d")

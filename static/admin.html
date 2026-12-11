@@ -66,6 +66,8 @@ details.ord{border-bottom:1px solid var(--line);padding:8px 0}
 details.ord summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-weight:700}
 details.ord summary .t{margin-left:auto;white-space:nowrap}
 details.ord ul{margin:8px 0 4px;padding-left:20px;color:var(--soft)}
+details.ord .btn{margin:4px 0 8px}
+.danger{border-top:2px dashed #f3c4c0;margin-top:30px}
 .pay{font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--card)}
 .pay.debt{background:#fdecea;color:var(--red)}
 .empty{padding:26px 0;color:var(--soft);text-align:center}
@@ -269,6 +271,13 @@ button.th.busy{opacity:.5}
       <label for="s_phone">Телефон</label><input id="s_phone" name="phone">
       <div class="acts"><button class="btn pri">Сохранить</button></div>
     </form>
+    <div class="form danger">
+      <h3 style="font-size:18px;margin:36px 0 4px;color:var(--red)">Удалить все заказы</h3>
+      <p class="soft" style="margin:0 0 8px">Удаляет все заказы, чеки, долги и историю кухни — например, после тестов перед открытием. Меню, сотрудники и зарплата останутся. Отменить нельзя.</p>
+      <label for="wipeW">Для подтверждения впишите слово УДАЛИТЬ</label>
+      <input id="wipeW" autocomplete="off">
+      <div class="acts"><button class="btn dan" type="button" id="wipeGo">Удалить все заказы</button></div>
+    </div>
   </section>
 </div>
 
@@ -376,9 +385,13 @@ async function loadReport(){
         <div><h2 class="sec">Что продано</h2>${r.items.length?`<div class="scroll"><table><thead><tr><th>Блюдо</th><th class="n">Кол-во</th><th class="n">Сумма</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.name)}<span class="qbar" style="width:${i.qty/imax*100}%"></span></td><td class="n">${i.qty}</td><td class="n">${fmt(i.sum)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Продаж нет</p>`}</div>
       </div>
       <h2 class="sec">Все чеки за период (${r.orders_list.length})</h2>
-      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.parts&&o.parts.debt?"debt":""}">${PAY[o.payment]||""}${o.parts&&o.parts.debt?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}<li>Оплата: ${partsTxt(o)}</li></ul></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
+      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.parts&&o.parts.debt?"debt":""}">${PAY[o.payment]||""}${o.parts&&o.parts.debt?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}<li>Оплата: ${partsTxt(o)}</li></ul><button class="btn sm dan" data-odel="${o.id}">Удалить этот чек</button></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
   }catch(e){$("rep").innerHTML=`<p class="empty">${esc(e.message)}</p>`}
 }
+
+$("rep").addEventListener("click",async e=>{const b=e.target.closest("[data-odel]");if(!b)return;
+  if(!ask("Удалить этот чек навсегда? Он пропадёт из отчётов, долгов и заработка официанта."))return;
+  try{await api("/api/admin/orders/"+b.dataset.odel,{method:"DELETE"});toast(T("Чек удалён"));loadReport()}catch(err){toast(err.message)}});
 
 /* ===== ДОЛГИ ===== */
 document.querySelector("#t-debts .range").onclick=e=>{const b=e.target.closest("[data-d]");if(!b)return;dShow=b.dataset.d;document.querySelectorAll("[data-d]").forEach(x=>x.classList.toggle("on",x===b));loadDebts()};
@@ -529,6 +542,10 @@ $("eForm").onsubmit=async e=>{e.preventDefault();$("eMsg").textContent="";
   try{await api(eEdit?"/api/admin/employees/"+eEdit.id:"/api/admin/employees",{method:eEdit?"PUT":"POST",body:JSON.stringify(body)});$("eForm").classList.add("hide");toast(T("Сохранено"));loadPay()}catch(err){$("eMsg").textContent=err.message}};
 $("eDel").onclick=async()=>{if(!eEdit||!ask(T("Удалить сотрудника и все его записи о выдачах?")))return;
   try{await api("/api/admin/employees/"+eEdit.id,{method:"DELETE"});$("eForm").classList.add("hide");loadPay()}catch(err){$("eMsg").textContent=err.message}};
+
+$("wipeGo").onclick=async()=>{const w=$("wipeW").value.trim();if(!w){toast(T("Для подтверждения впишите слово УДАЛИТЬ"));return}
+  if(!ask("Точно удалить ВСЕ заказы? Это нельзя отменить."))return;
+  try{const r=await api("/api/admin/orders/wipe",{method:"POST",body:JSON.stringify({confirm:w})});$("wipeW").value="";toast(T("Удалено заказов")+": "+r.deleted)}catch(err){toast(err.message)}};
 
 /* ===== НАСТРОЙКИ ===== */
 function fillSettings(){for(const el of $("setForm").elements)if(el.name)el.value=D.settings[el.name]??""}
