@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#3a8a1c">
+<script src="/static/i18n.js?v=1"></script>
 <title>Chinor — администратор</title>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -112,6 +113,28 @@ button.th.busy{opacity:.5}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 @media(max-width:480px){.grid2{grid-template-columns:1fr}}
 
+/* зарплата */
+.emp{border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px;background:#fff}
+.emp.off{opacity:.55}
+.emp .h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.emp .h b{font-size:18px}
+.emp .h .k{font-size:12px;font-weight:800;padding:2px 10px;border-radius:99px;background:var(--card);color:var(--g2)}
+.emp .h .k.percent{background:#fff3dd;color:#8a5200}
+.emp .h .left{margin-left:auto;text-align:right}
+.emp .h .left small{display:block;font-size:12px;color:var(--soft);font-weight:700}
+.emp .h .left b{font:700 22px Unbounded,sans-serif;white-space:nowrap}
+.emp .h .left b.neg{color:var(--red)}
+.emp .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0 6px}
+.emp .nums div{background:var(--card);border-radius:12px;padding:8px 10px}
+.emp .nums small{display:block;font-size:12px;color:var(--soft);font-weight:700}
+.emp .nums b{white-space:nowrap}
+.emp .ent{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+.emp .ent td{padding:7px 6px;border-bottom:1px solid var(--line)}
+.emp .ent .x{width:36px;height:36px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--red);font-weight:800}
+.emp .add{display:grid;grid-template-columns:150px 150px minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;margin-top:10px;align-items:end}
+@media(max-width:760px){.emp .add{grid-template-columns:1fr 1fr}.emp .add .c,.emp .add button{grid-column:1/-1}}
+.kd{font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--card)}
+.kd.advance{background:#fff3dd;color:#8a5200}.kd.salary{background:#e3f4d9;color:var(--g2)}.kd.bonus{background:#e1efff;color:#1d4f91}.kd.fine{background:#fdecea;color:var(--red)}
 /* окно блюда */
 .modal{position:fixed;inset:0;background:#0009;z-index:20;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .modal.show{display:flex}
@@ -134,7 +157,7 @@ button.th.busy{opacity:.5}
 <body>
 <header class="top"><div class="wrap">
   <h1><img src="/static/logo.jpg?v=2" alt=""><span id="title">Chinor</span></h1>
-  <div class="r"><a class="btn" href="/waiter">Режим официанта</a><a class="btn" href="/kitchen" target="_blank">Экран кухни</a><button class="btn" id="logout">Выйти</button></div>
+  <div class="r"><span id="lsw"></span><a class="btn" href="/waiter">Режим официанта</a><a class="btn" href="/kitchen" target="_blank">Экран кухни</a><button class="btn" id="logout">Выйти</button></div>
 </div></header>
 <div class="wrap">
   <nav class="tabs" id="tabs">
@@ -142,7 +165,8 @@ button.th.busy{opacity:.5}
     <button data-t="debts">Долги</button>
     <button data-t="items">Блюда и цены</button>
     <button data-t="cats">Категории</button>
-    <button data-t="staff">Сотрудники</button>
+    <button data-t="pay">Зарплата</button>
+    <button data-t="staff">Логины</button>
     <button data-t="settings">Настройки</button>
   </nav>
 
@@ -186,6 +210,33 @@ button.th.busy{opacity:.5}
       <input id="ncSort" type="number" value="10" aria-label="Порядок">
       <button class="btn pri" id="ncAdd">Добавить</button>
     </div>
+  </section>
+
+  <!-- ЗАРПЛАТА -->
+  <section id="t-pay" class="hide">
+    <div class="range">
+      <button class="btn sm" id="pPrev" aria-label="Предыдущий месяц">◀</button>
+      <h2 style="margin:0;font-size:20px;min-width:180px;text-align:center" id="pMonth"></h2>
+      <button class="btn sm" id="pNext" aria-label="Следующий месяц">▶</button>
+      <span style="flex:1"></span>
+      <button class="btn pri" id="pAddEmp">+ Сотрудник</button>
+    </div>
+    <div class="kpi" id="pKpi"></div>
+    <div id="pList" style="margin-top:16px"></div>
+    <form class="form hide" id="eForm" style="margin-top:10px">
+      <h3 style="font-size:18px;margin:16px 0 0" id="eTitle">Новый сотрудник</h3>
+      <div class="grid2">
+        <div><label for="eName">Имя</label><input id="eName" required maxlength="100" placeholder="Гулнора"></div>
+        <div><label for="ePos">Должность</label><input id="ePos" maxlength="100" placeholder="Повар, посудомойка, кассир…"></div>
+        <div><label for="eKind">Как получает</label><select id="eKind"><option value="salary">Оклад (фиксированная зарплата)</option><option value="percent">Официант — процент от заказов</option></select></div>
+        <div id="eSalW"><label for="eSal">Оклад в месяц, сум</label><input id="eSal" type="number" min="0" step="10000" value="0"></div>
+        <div id="eUserW" class="hide"><label for="eUser">Логин официанта</label><select id="eUser"></select></div>
+        <div><label for="ePhone">Телефон</label><input id="ePhone" type="tel" placeholder="+998"></div>
+      </div>
+      <label class="sw" style="margin-top:14px"><input type="checkbox" id="eActive" checked>Работает</label>
+      <p class="msg" id="eMsg"></p>
+      <div class="acts"><button class="btn pri" id="eSave">Сохранить</button><button class="btn" type="button" id="eCancel">Отмена</button><span class="sp"></span><button class="btn dan hide" type="button" id="eDel">Удалить сотрудника</button></div>
+    </form>
   </section>
 
   <!-- СОТРУДНИКИ -->
@@ -262,11 +313,13 @@ button.th.busy{opacity:.5}
 <script>
 {
 const $=id=>document.getElementById(id);
+const ask=m=>confirm(T(m));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=n=>Number(n||0).toLocaleString("ru-RU").replace(/ /g," ");
 const fmt=n=>num(n)+" сум";
 const token=localStorage.getItem("chinorToken");
 if(!token||localStorage.getItem("chinorRole")!=="admin")location.replace("/");
+$("lsw").innerHTML=I18N.switcher();
 let D={settings:{},categories:[],items:[]},edit=null,newPhoto=null,photoId=null,upId=null,dShow="open",uEdit=null;
 const PAY={cash:"Наличные",card:"Терминал",transfer:"Перевод",debt:"В долг"};
 
@@ -281,9 +334,9 @@ async function api(path,opt={}){
 }
 $("logout").onclick=()=>{localStorage.removeItem("chinorToken");location.replace("/")};
 
-const TABS=["report","debts","items","cats","staff","settings"];
+const TABS=["report","debts","items","cats","pay","staff","settings"];
 function tab(t){document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.t===t));TABS.forEach(x=>$("t-"+x).classList.toggle("hide",x!==t));
-  if(t==="report")loadReport();if(t==="debts")loadDebts();if(t==="staff")loadUsers()}
+  if(t==="report")loadReport();if(t==="debts")loadDebts();if(t==="staff")loadUsers();if(t==="pay")loadPay()}
 $("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b)tab(b.dataset.t)};
 
 /* ===== ОТЧЁТ ===== */
@@ -300,7 +353,7 @@ async function loadReport(){
     const r=await api(`/api/admin/report?date_from=${$("dFrom").value}&date_to=${$("dTo").value}`);
     const debtLeft=(await api("/api/debts")).reduce((a,x)=>a+x.left,0);
     const pmax=Math.max(1,...Object.values(r.payments)),imax=Math.max(1,...r.items.map(i=>i.qty));
-    const period=r.from===r.to?new Date(r.from).toLocaleDateString("ru-RU",{day:"numeric",month:"long"}):`${new Date(r.from).toLocaleDateString("ru-RU")} — ${new Date(r.to).toLocaleDateString("ru-RU")}`;
+    const period=r.from===r.to?new Date(r.from).toLocaleDateString(I18N.loc(),{day:"numeric",month:"long"}):`${new Date(r.from).toLocaleDateString(I18N.loc())} — ${new Date(r.to).toLocaleDateString(I18N.loc())}`;
     $("rep").innerHTML=`
       <h2 style="font-size:22px;margin:4px 0 14px">${esc(period)}: ${fmt(r.total)} выручки</h2>
       <div class="kpi">
@@ -316,13 +369,13 @@ async function loadReport(){
       <div class="two">
         <div><h2 class="sec">Оплата</h2><div class="bars">${Object.entries(r.payments).map(([k,v])=>`<div class="bar"><span>${PAY[k]}</span><span class="tr"><i style="width:${v/pmax*100}%;${k==="debt"?"background:var(--red)":""}"></i></span><b>${fmt(v)}</b></div>`).join("")}</div>
           <h2 class="sec">Официанты: заработок ${esc(r.waiter_pct)}%</h2>${r.waiters.length?`<div class="scroll"><table><thead><tr><th>Имя</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Выручка</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiters.map(w=>`<tr><td>${esc(w.name)}</td><td class="n">${w.orders}</td><td class="n">${w.guests}</td><td class="n">${fmt(w.total)}</td><td class="n"><b style="color:var(--g2)">${fmt(w.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Нет данных</p>`}
-          ${r.days.length>1&&r.waiter_days.length?`<h2 class="sec">Заработок официантов по дням</h2><div class="scroll"><table><thead><tr><th>День</th><th>Официант</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiter_days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString("ru-RU",{weekday:"short",day:"numeric",month:"short"})}</td><td>${esc(d.name)}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n"><b>${fmt(d.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
-          ${r.days.length>1?`<h2 class="sec">По дням</h2><div class="scroll"><table><thead><tr><th>День</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Сумма</th></tr></thead><tbody>${r.days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString("ru-RU",{weekday:"short",day:"numeric",month:"short"})}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n">${fmt(d.total)}</td></tr>`).join("")}</tbody></table></div>`:""}
+          ${r.days.length>1&&r.waiter_days.length?`<h2 class="sec">Заработок официантов по дням</h2><div class="scroll"><table><thead><tr><th>День</th><th>Официант</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiter_days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString(I18N.loc(),{weekday:"short",day:"numeric",month:"short"})}</td><td>${esc(d.name)}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n"><b>${fmt(d.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
+          ${r.days.length>1?`<h2 class="sec">По дням</h2><div class="scroll"><table><thead><tr><th>День</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Сумма</th></tr></thead><tbody>${r.days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString(I18N.loc(),{weekday:"short",day:"numeric",month:"short"})}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n">${fmt(d.total)}</td></tr>`).join("")}</tbody></table></div>`:""}
         </div>
         <div><h2 class="sec">Что продано</h2>${r.items.length?`<div class="scroll"><table><thead><tr><th>Блюдо</th><th class="n">Кол-во</th><th class="n">Сумма</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.name)}<span class="qbar" style="width:${i.qty/imax*100}%"></span></td><td class="n">${i.qty}</td><td class="n">${fmt(i.sum)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Продаж нет</p>`}</div>
       </div>
       <h2 class="sec">Все чеки за период (${r.orders_list.length})</h2>
-      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.payment}">${PAY[o.payment]||""}${o.payment==="debt"?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}</ul></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
+      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.payment}">${PAY[o.payment]||""}${o.payment==="debt"?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}</ul></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
   }catch(e){$("rep").innerHTML=`<p class="empty">${esc(e.message)}</p>`}
 }
 
@@ -332,13 +385,13 @@ async function loadDebts(){
   try{const d=await api("/api/debts?show="+dShow);
     $("dSum").textContent="Остаток долгов: "+fmt(d.reduce((a,x)=>a+x.left,0));
     $("debts").innerHTML=d.length?d.map(x=>`<div class="drow"><div><b>${esc(x.name)}</b><small class="soft">${esc(x.phone)||"телефон не указан"}</small></div>
-      <div class="mid soft" style="font-size:14px">${new Date(x.date).toLocaleDateString("ru-RU")} · ${esc(tableName(x.table_no))} · записал ${esc(x.closed_by)}<br>Сумма ${fmt(x.total)}${x.paid?` · оплачено ${fmt(x.paid)}`:""}</div>
+      <div class="mid soft" style="font-size:14px">${new Date(x.date).toLocaleDateString(I18N.loc())} · ${esc(tableName(x.table_no))} · записал ${esc(x.closed_by)}<br>Сумма ${fmt(x.total)}${x.paid?` · оплачено ${fmt(x.paid)}`:""}</div>
       <div class="left${x.left?"":" zero"}">${x.left?fmt(x.left):"Погашен"}</div>
       ${x.left?`<div class="pf"><input type="number" min="1" step="1000" value="${x.left}" id="pa${x.id}" aria-label="Сумма оплаты"><button class="btn sm pri" data-pay="${x.id}">Принять оплату</button></div>`:""}</div>`).join(""):`<p class="empty">${dShow==="open"?"Непогашенных долгов нет":"Долгов не было"}</p>`;
   }catch(e){toast(e.message)}
 }
 $("debts").onclick=async e=>{const b=e.target.closest("[data-pay]");if(!b)return;const v=parseInt($("pa"+b.dataset.pay).value)||0;if(v<=0)return;
-  if(!confirm(`Принять оплату долга ${fmt(v)}?`))return;
+  if(!ask(`Принять оплату долга ${fmt(v)}?`))return;
   try{const r=await api(`/api/admin/debts/${b.dataset.pay}/pay`,{method:"POST",body:JSON.stringify({amount:v})});toast(r.left?`Принято. Осталось ${fmt(r.left)}`:"Долг погашен полностью");loadDebts()}catch(err){toast(err.message)}};
 
 /* ===== МЕНЮ ===== */
@@ -399,14 +452,14 @@ $("itemForm").onsubmit=async e=>{e.preventDefault();$("mSave").disabled=true;$("
     const body={category_id:+$("mCat").value,name:$("mName").value.trim(),description:$("mDesc").value.trim(),weight:$("mWeight").value.trim(),price:Math.max(0,parseInt($("mPrice").value)||0),sort:parseInt($("mSort").value)||0,available:$("mAvail").checked,photo_id:photoId,tags:[...document.querySelectorAll(".tags input:checked")].map(c=>c.value)};
     await api(edit?"/api/admin/items/"+edit.id:"/api/admin/items",{method:edit?"PUT":"POST",body:JSON.stringify(body)});closeM();await reload();toast("Сохранено")}
   catch(err){$("mMsg").textContent=err.message}finally{$("mSave").disabled=false}};
-$("mDel").onclick=async()=>{if(!edit||!confirm(`Удалить «${edit.name}»? Это нельзя отменить.`))return;
+$("mDel").onclick=async()=>{if(!edit||!ask(`Удалить «${edit.name}»? Это нельзя отменить.`))return;
   try{await api("/api/admin/items/"+edit.id,{method:"DELETE"});closeM();await reload();toast("Блюдо удалено")}catch(err){$("mMsg").textContent=err.message}};
 
 /* ===== КАТЕГОРИИ ===== */
 function renderCats(){$("cats").innerHTML=D.categories.map(c=>`<div class="crow" data-c="${c.id}"><input value="${esc(c.name)}" data-f="name" aria-label="Название"><input class="note" value="${esc(c.note)}" data-f="note" placeholder="Подпись" aria-label="Подпись"><input type="number" value="${Number(c.sort)}" data-f="sort" aria-label="Порядок"><button class="btn" data-save>Сохранить</button><button class="btn dan" data-del>Удалить</button></div>`).join("")||`<p class="empty">Категорий пока нет</p>`}
 $("cats").addEventListener("click",async e=>{const row=e.target.closest(".crow");if(!row)return;const id=row.dataset.c,val=f=>row.querySelector(`[data-f=${f}]`).value;
   try{if(e.target.matches("[data-save]")){await api("/api/admin/categories/"+id,{method:"PUT",body:JSON.stringify({name:val("name").trim(),note:val("note").trim(),sort:parseInt(val("sort"))||0})});await reload();toast("Категория сохранена")}
-    if(e.target.matches("[data-del]")){if(!confirm("Удалить категорию?"))return;await api("/api/admin/categories/"+id,{method:"DELETE"});await reload();toast("Категория удалена")}}catch(err){toast(err.message)}});
+    if(e.target.matches("[data-del]")){if(!ask("Удалить категорию?"))return;await api("/api/admin/categories/"+id,{method:"DELETE"});await reload();toast("Категория удалена")}}catch(err){toast(err.message)}});
 $("ncAdd").onclick=async()=>{const n=$("ncName").value.trim();if(!n){toast("Введите название");return}
   try{await api("/api/admin/categories",{method:"POST",body:JSON.stringify({name:n,note:$("ncNote").value.trim(),sort:parseInt($("ncSort").value)||0})});$("ncName").value="";$("ncNote").value="";await reload();toast("Категория добавлена")}catch(err){toast(err.message)}};
 
@@ -419,11 +472,62 @@ async function loadUsers(){try{USERS=await api("/api/admin/users");
 function resetU(){uEdit=null;$("uForm").reset();$("uActive").checked=true;$("uTitle").textContent="Новый сотрудник";$("uSave").textContent="Добавить сотрудника";$("uPw").placeholder="минимум 4 символа";$("uCancel").classList.add("hide");$("uMsg").textContent=""}
 $("users").onclick=async e=>{const ed=e.target.closest("[data-ue]"),dl=e.target.closest("[data-ud]");
   if(ed){const u=USERS.find(x=>x.id==ed.dataset.ue);uEdit=u;$("uName").value=u.name;$("uLogin").value=u.login;$("uRole").value=u.role;$("uPw").value="";$("uPw").placeholder="оставьте пустым, чтобы не менять";$("uActive").checked=u.active;$("uTitle").textContent="Изменить: "+u.name;$("uSave").textContent="Сохранить";$("uCancel").classList.remove("hide");$("uForm").scrollIntoView({behavior:"smooth"})}
-  if(dl){const u=USERS.find(x=>x.id==dl.dataset.ud);if(!confirm(`Удалить сотрудника «${u.name}»? Его прошлые заказы останутся в отчётах.`))return;try{await api("/api/admin/users/"+u.id,{method:"DELETE"});loadUsers();toast("Удалён")}catch(err){toast(err.message)}}};
+  if(dl){const u=USERS.find(x=>x.id==dl.dataset.ud);if(!ask(`Удалить сотрудника «${u.name}»? Его прошлые заказы останутся в отчётах.`))return;try{await api("/api/admin/users/"+u.id,{method:"DELETE"});loadUsers();toast("Удалён")}catch(err){toast(err.message)}}};
 $("uCancel").onclick=resetU;
 $("uForm").onsubmit=async e=>{e.preventDefault();$("uMsg").textContent="";
   const body={name:$("uName").value.trim(),login:$("uLogin").value.trim(),role:$("uRole").value,password:$("uPw").value,active:$("uActive").checked};
   try{await api(uEdit?"/api/admin/users/"+uEdit.id:"/api/admin/users",{method:uEdit?"PUT":"POST",body:JSON.stringify(body)});toast(uEdit?"Сохранено":"Сотрудник добавлен");resetU();loadUsers()}catch(err){$("uMsg").textContent=err.message}};
+
+/* ===== ЗАРПЛАТА ===== */
+let pMonth=ymd(new Date()).slice(0,7),PAYR=null,EMPS=[],eEdit=null;
+const KIND={advance:"Аванс",salary:"Выдача зарплаты",bonus:"Премия",fine:"Штраф"};
+const monthName=m=>{const [y,mm]=m.split("-");const s=new Date(+y,+mm-1,1).toLocaleDateString(I18N.loc(),{month:"long",year:"numeric"});return s[0].toUpperCase()+s.slice(1)};
+function shiftMonth(d){const [y,m]=pMonth.split("-").map(Number);const n=new Date(y,m-1+d,1);pMonth=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}`;loadPay()}
+$("pPrev").onclick=()=>shiftMonth(-1);$("pNext").onclick=()=>shiftMonth(1);
+async function loadPay(){
+  $("pMonth").textContent=monthName(pMonth);
+  try{PAYR=await api("/api/admin/payroll?month="+pMonth);const T=PAYR.total,today=ymd(new Date());
+    const dflt=today.startsWith(pMonth)?today:pMonth+"-01";
+    $("pKpi").innerHTML=`<div class="kp main"><small>Начислено за месяц</small><b>${num(T.accrued)}</b></div><div class="kp"><small>Авансы</small><b>${num(T.advance)}</b></div><div class="kp"><small>Выдано всего</small><b>${num(T.given)}</b></div><div class="kp debt"><small>Осталось выдать</small><b>${num(T.left)}</b></div>`;
+    $("pList").innerHTML=PAYR.employees.length?PAYR.employees.map(e=>`<div class="emp${e.active?"":" off"}" data-emp="${e.id}">
+      <div class="h"><b>${esc(e.name)}</b>${e.position?`<span class="soft">${esc(e.position)}</span>`:""}<span class="k ${e.kind}">${e.kind==="percent"?"Официант, %":"Оклад"}</span><button class="btn sm" data-eedit="${e.id}">Изменить</button>
+        <span class="left"><small>Осталось выдать</small><b class="${e.left<0?"neg":""}">${fmt(e.left)}</b></span></div>
+      <div class="nums"><div><small>${e.kind==="percent"?"Заработал (% от заказов)":"Оклад"}</small><b>${fmt(e.earned)}</b></div>${e.bonus?`<div><small>Премии</small><b>+${fmt(e.bonus)}</b></div>`:""}${e.fine?`<div><small>Штрафы</small><b>−${fmt(e.fine)}</b></div>`:""}<div><small>Авансы</small><b>${fmt(e.advance)}</b></div><div><small>Выдано зарплаты</small><b>${fmt(e.paid_salary)}</b></div></div>
+      ${e.entries.length?`<div class="scroll"><table class="ent"><tbody>${e.entries.map(x=>`<tr><td style="white-space:nowrap">${new Date(x.day+"T12:00").toLocaleDateString(I18N.loc(),{day:"numeric",month:"short"})}</td><td><span class="kd ${x.kind}">${KIND[x.kind]}</span></td><td class="n">${x.kind==="fine"?"−":""}${fmt(x.amount)}</td><td class="soft">${esc(x.comment)}</td><td style="width:44px"><button class="x" data-xdel="${x.id}" aria-label="Удалить запись">×</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="soft" style="margin:4px 0">В этом месяце выдач не было</p>`}
+      <div class="add"><div><label>Дата</label><input type="date" data-f="day" value="${dflt}"></div><div><label>Что</label><select data-f="kind"><option value="advance">Аванс</option><option value="salary">Выдача зарплаты</option><option value="bonus">Премия</option><option value="fine">Штраф</option></select></div><div><label>Сумма, сум</label><input type="number" min="1" step="10000" data-f="amount" placeholder="${e.left>0?e.left:""}"></div><div class="c"><label>Комментарий</label><input data-f="comment" maxlength="200" placeholder="необязательно"></div><button class="btn pri" data-xadd="${e.id}">Записать</button></div>
+    </div>`).join(""):`<p class="empty">Сотрудников пока нет. Нажмите «+ Сотрудник».</p>`;
+  }catch(e){toast(e.message)}
+}
+$("pList").addEventListener("click",async e=>{
+  const ad=e.target.closest("[data-xadd]"),dl=e.target.closest("[data-xdel]"),ed=e.target.closest("[data-eedit]");
+  try{
+    if(ad){const box=ad.closest(".emp"),v=f=>box.querySelector(`[data-f=${f}]`).value;const amount=parseInt(v("amount"))||0;
+      if(amount<=0){toast(T("Введите сумму"));return}
+      await api("/api/admin/payroll/entries",{method:"POST",body:JSON.stringify({employee_id:+ad.dataset.xadd,day:v("day"),kind:v("kind"),amount,comment:v("comment").trim()})});
+      toast(T("Записано"));loadPay()}
+    if(dl){if(!ask(T("Удалить эту запись?")))return;await api("/api/admin/payroll/entries/"+dl.dataset.xdel,{method:"DELETE"});loadPay()}
+    if(ed)openEmp(PAYR.employees.find(x=>x.id==ed.dataset.eedit))
+  }catch(err){toast(err.message)}});
+async function openEmp(emp){
+  eEdit=emp||null;
+  try{if(!USERS.length)USERS=await api("/api/admin/users")}catch(e){}
+  $("eUser").innerHTML=`<option value="">— выберите —</option>`+USERS.filter(u=>u.role==="waiter").map(u=>`<option value="${u.id}">${esc(u.name)} (${esc(u.login)})</option>`).join("");
+  $("eTitle").textContent=emp?T("Изменить")+": "+emp.name:T("Новый сотрудник");
+  $("eName").value=emp?emp.name:"";$("ePos").value=emp?emp.position:"";$("eKind").value=emp?emp.kind:"salary";$("eSal").value=emp?emp.salary:0;
+  $("eUser").value=emp&&emp.user_id?emp.user_id:"";$("ePhone").value=emp?emp.phone:"";$("eActive").checked=emp?emp.active:true;
+  $("eDel").classList.toggle("hide",!emp);$("eMsg").textContent="";syncKind();$("eForm").classList.remove("hide");$("eForm").scrollIntoView({behavior:"smooth"});$("eName").focus();
+}
+function syncKind(){const p=$("eKind").value==="percent";$("eSalW").classList.toggle("hide",p);$("eUserW").classList.toggle("hide",!p)}
+$("eKind").onchange=syncKind;
+$("pAddEmp").onclick=()=>openEmp(null);
+$("eCancel").onclick=()=>$("eForm").classList.add("hide");
+$("eForm").onsubmit=async e=>{e.preventDefault();$("eMsg").textContent="";
+  const p=$("eKind").value==="percent";
+  if(p&&!$("eUser").value){$("eMsg").textContent=T("Выберите логин официанта — по нему считается процент");return}
+  const body={name:$("eName").value.trim(),position:$("ePos").value.trim(),kind:$("eKind").value,salary:p?0:Math.max(0,parseInt($("eSal").value)||0),user_id:p?+$("eUser").value:null,phone:$("ePhone").value.trim(),active:$("eActive").checked};
+  try{await api(eEdit?"/api/admin/employees/"+eEdit.id:"/api/admin/employees",{method:eEdit?"PUT":"POST",body:JSON.stringify(body)});$("eForm").classList.add("hide");toast(T("Сохранено"));loadPay()}catch(err){$("eMsg").textContent=err.message}};
+$("eDel").onclick=async()=>{if(!eEdit||!ask(T("Удалить сотрудника и все его записи о выдачах?")))return;
+  try{await api("/api/admin/employees/"+eEdit.id,{method:"DELETE"});$("eForm").classList.add("hide");loadPay()}catch(err){$("eMsg").textContent=err.message}};
 
 /* ===== НАСТРОЙКИ ===== */
 function fillSettings(){for(const el of $("setForm").elements)if(el.name)el.value=D.settings[el.name]??""}

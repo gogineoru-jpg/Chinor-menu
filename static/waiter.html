@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#3a8a1c">
 <link rel="manifest" href="/manifest.json">
+<script src="/static/i18n.js?v=1"></script>
 <title>Chinor — официант</title>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -19,7 +20,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .top img{width:44px;height:33px;border-radius:7px;object-fit:cover}
 .top .t{flex:1;line-height:1.15}
 .top .t b{display:block;font:700 16px Unbounded,sans-serif}
-.top .t small{opacity:.85}
+.top .t small{opacity:.85;white-space:nowrap}
+@media(max-width:420px){.top{gap:6px}.top img{display:none}.top button{padding:0 9px}.top .lang-sw button{min-width:36px;padding:0 6px}}
 .top button{height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #ffffff60;background:none;color:#fff;font-weight:800;font-size:14px}
 .wrap{max-width:900px;margin:0 auto;padding:14px}
 h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
@@ -150,6 +152,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 <header class="top">
   <img src="/static/logo.jpg?v=2" alt="">
   <div class="t"><b id="who">Официант</b><small id="clock"></small></div>
+  <span id="lsw"></span>
   <button id="bDebts">Долги</button>
   <button id="bOut">Выйти</button>
 </header>
@@ -207,11 +210,13 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 <script>
 {
 const $=id=>document.getElementById(id);
+const ask=m=>confirm(T(m));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>Number(n||0).toLocaleString("ru-RU").replace(/ /g," ")+" сум";
-const tm=s=>s?new Date(s).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"";
+const tm=s=>s?new Date(s).toLocaleTimeString(I18N.loc(),{hour:"2-digit",minute:"2-digit"}):"";
 const token=localStorage.getItem("chinorToken"),role=localStorage.getItem("chinorRole");
 if(!token||!["waiter","admin"].includes(role))location.replace("/");
+$("lsw").innerHTML=I18N.switcher();
 $("who").textContent=localStorage.getItem("chinorName")||"Официант";
 let MENU={categories:[],items:[],settings:{}},TABLES={count:0,open:{}},ORDER=null,cart={},mcat="",readySeen={};
 
@@ -224,7 +229,7 @@ async function api(path,opt={}){
   return j;
 }
 $("bOut").onclick=()=>{localStorage.removeItem("chinorToken");location.replace("/")};
-setInterval(()=>$("clock").textContent=new Date().toLocaleString("ru-RU",{weekday:"short",hour:"2-digit",minute:"2-digit"}),1000);
+setInterval(()=>$("clock").textContent=new Date().toLocaleString(I18N.loc(),{weekday:"short",hour:"2-digit",minute:"2-digit"}),1000);
 
 function show(v){["vTables","vOrder","vDebts"].forEach(x=>$(x).classList.toggle("hide",x!==v));window.scrollTo(0,0)}
 
@@ -291,11 +296,11 @@ function renderOrder(){
   $("bClose").disabled=!o.items.length;
 }
 $("oItems").onclick=async e=>{const b=e.target.closest("[data-rm]");if(!b)return;
-  if(!confirm("Убрать одну порцию из заказа?"))return;
+  if(!ask("Убрать одну порцию из заказа?"))return;
   try{ORDER=await api(`/api/orders/${ORDER.id}/items/${b.dataset.rm}`,{method:"DELETE"});renderOrder()}catch(err){toast(err.message)}};
 $("back").onclick=()=>{show("vTables");loadTables()};
 $("oGuests").onclick=()=>askGuests(ORDER.table_no,true);
-$("bCancel").onclick=async()=>{if(!confirm("Отменить: "+tableName(ORDER.table_no)+"?"))return;
+$("bCancel").onclick=async()=>{if(!ask("Отменить: "+tableName(ORDER.table_no)+"?"))return;
   try{await api(`/api/orders/${ORDER.id}/cancel`,{method:"POST"});toast("Стол отменён");show("vTables");loadTables()}catch(e){toast(e.message)}};
 $("bMove").onclick=()=>{
   const free=window.FLOOR.tables.filter(t=>!TABLES.open[t.no]);
@@ -323,7 +328,7 @@ $("bClose").onclick=()=>{
 /* выбор блюд */
 function openMenu(){cart={};$("mNote").value="";$("mq").value="";mcat="";$("mTitle").textContent=tableName(ORDER.table_no)+" · добавить";renderMenu();$("menuSheet").classList.remove("hide")}
 $("bAdd").onclick=openMenu;
-$("mClose").onclick=()=>{if(Object.keys(cart).length&&!confirm("Выбранные блюда не отправлены. Закрыть?"))return;$("menuSheet").classList.add("hide")};
+$("mClose").onclick=()=>{if(Object.keys(cart).length&&!ask("Выбранные блюда не отправлены. Закрыть?"))return;$("menuSheet").classList.add("hide")};
 function renderMenu(){
   const cats=MENU.categories.filter(c=>MENU.items.some(i=>i.category_id===c.id));
   $("mcats").innerHTML=`<button data-c="" class="${mcat?"":"on"}">Все</button>`+cats.map(c=>`<button data-c="${c.id}" class="${String(c.id)===mcat?"on":""}">${esc(c.name)}</button>`).join("");
@@ -353,7 +358,7 @@ $("mSend").onclick=async()=>{$("mSend").disabled=true;
 
 /* долги */
 $("bDebts").onclick=async()=>{show("vDebts");$("debts").innerHTML=`<p class="empty">Загрузка…</p>`;
-  try{const d=await api("/api/debts");$("debts").innerHTML=d.length?d.map(x=>`<div class="debt"><b>${esc(x.name)}</b><span class="l">${fmt(x.left)}</span><small>${esc(x.phone)} · ${esc(tableName(x.table_no))} · ${new Date(x.date).toLocaleDateString("ru-RU")} · записал ${esc(x.closed_by)}</small></div>`).join(""):`<p class="empty">Долгов нет</p>`}
+  try{const d=await api("/api/debts");$("debts").innerHTML=d.length?d.map(x=>`<div class="debt"><b>${esc(x.name)}</b><span class="l">${fmt(x.left)}</span><small>${esc(x.phone)} · ${esc(tableName(x.table_no))} · ${new Date(x.date).toLocaleDateString(I18N.loc())} · записал ${esc(x.closed_by)}</small></div>`).join(""):`<p class="empty">Долгов нет</p>`}
   catch(e){toast(e.message)}};
 $("back2").onclick=()=>{show("vTables");loadTables()};
 

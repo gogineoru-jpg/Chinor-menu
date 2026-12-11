@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14200f">
+<script src="/static/i18n.js?v=1"></script>
 <title>Chinor — кухня</title>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -73,6 +74,7 @@ h2{font:800 18px Unbounded,sans-serif;color:var(--soft);margin:28px 0 12px}
   <img src="/static/logo.jpg?v=2" alt="">
   <h1>Кухня <span class="count" id="cnt"></span></h1>
   <span class="net" id="net"><i></i>Онлайн</span>
+  <span id="lsw"></span>
   <button class="tbtn" id="test">🔊 Проверить звук</button>
   <button class="tbtn" id="fs">⛶</button>
   <span class="clock" id="clock"></span>
@@ -87,9 +89,11 @@ h2{font:800 18px Unbounded,sans-serif;color:var(--soft);margin:28px 0 12px}
 <script>
 {
 const $=id=>document.getElementById(id);
+const ask=m=>confirm(T(m));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=localStorage.getItem("chinorToken"),role=localStorage.getItem("chinorRole");
 if(!token||!["kitchen","admin","waiter"].includes(role))location.replace("/");
+$("lsw").innerHTML=I18N.switcher();
 let known=null,unseen=new Set(),actx=null,lock=null,list=[],skew=0;
 
 /* громкий звук: серия резких сигналов + голос */
@@ -106,7 +110,9 @@ function alarm(tables){
     }
   }catch(e){}
   if(tables&&tables.length&&"speechSynthesis" in window){
-    setTimeout(()=>{try{const u=new SpeechSynthesisUtterance("Новый заказ. "+tables.map(x=>typeof x==="number"?tableName(x):x).join(", "));u.lang="ru-RU";u.volume=1;u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},3100);
+    setTimeout(()=>{try{const uzv=I18N.lang==="uz"&&speechSynthesis.getVoices().some(v=>/^uz/i.test(v.lang));
+      const txt=(uzv?T("Новый заказ."):"Новый заказ.")+" "+tables.map(x=>typeof x==="number"?(uzv?T(tableName(x)):tableName(x)):x).join(", ");
+      const u=new SpeechSynthesisUtterance(txt);u.lang=uzv?"uz-UZ":"ru-RU";u.volume=1;u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},3100);
   }
   const f=$("flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
   if(navigator.vibrate)navigator.vibrate([400,150,400,150,400]);
@@ -119,7 +125,7 @@ $("test").onclick=()=>alarm(["тест"]);
 $("fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
 
 const mins=s=>Math.max(0,Math.floor((Date.now()+skew-new Date(s).getTime())/60000));
-const hm=s=>new Date(s).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+const hm=s=>new Date(s).toLocaleTimeString(I18N.loc(),{hour:"2-digit",minute:"2-digit"});
 function render(){
   const act=list.filter(t=>t.status==="new"),old=list.filter(t=>t.status==="done").reverse();
   $("cnt").textContent=act.length?"· "+act.length:"";
@@ -162,7 +168,7 @@ document.addEventListener("click",async e=>{
 });
 // напоминание каждые 20 секунд, пока новый заказ никто не тронул
 setInterval(()=>{if(unseen.size){const t=list.filter(x=>unseen.has(x.id)).map(x=>x.table_no);alarm([...new Set(t)])}},20000);
-setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}),1000);
+setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString(I18N.loc(),{hour:"2-digit",minute:"2-digit"}),1000);
 setInterval(render,30000);
 setInterval(poll,3000);poll();
 }

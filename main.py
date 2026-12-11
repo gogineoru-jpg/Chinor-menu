@@ -143,6 +143,30 @@ class Ticket(Base):
     done_at = Column(DateTime, nullable=True)
 
 
+class Employee(Base):
+    __tablename__ = "employees"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(100), nullable=False)
+    position = Column(String(100), default="")
+    kind = Column(String(20), default="salary")  # salary — оклад, percent — официант (10%)
+    salary = Column(Integer, default=0)
+    user_id = Column(Integer, nullable=True)  # логин официанта для расчёта 10%
+    phone = Column(String(50), default="")
+    active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=now)
+
+
+class PayEntry(Base):
+    __tablename__ = "pay_entries"
+    id = Column(Integer, primary_key=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    day = Column(String(10), nullable=False)  # ГГГГ-ММ-ДД по местному времени
+    amount = Column(Integer, nullable=False)
+    kind = Column(String(20), default="advance")  # advance — аванс, salary — выдача зарплаты, bonus — премия, fine — штраф
+    comment = Column(String(200), default="")
+    created_at = Column(DateTime, default=now)
+
+
 DEFAULT_SETTINGS = {
     "name": "Chinor Milliy taomlari",
     "subtitle": "Национальная узбекская кухня",
@@ -881,6 +905,120 @@ def pay_debt(oid: int, data: PayIn, db: Session = Depends(get_db)):
         o.debt_closed_at = now()
     db.commit()
     return {"ok": True, "left": o.total - o.debt_paid}
+
+
+# ---------- зарплата ----------
+class EmpIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    position: str = ""
+    kind: str = Field(pattern=r"^(salary|percent)$")
+    salary: int = Field(default=0, ge=0)
+    user_id: int | None = None
+    phone: str = ""
+    active: bool = True
+
+
+class EntryIn(BaseModel):
+    employee_id: int
+    day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    amount: int = Field(gt=0)
+    kind: str = Field(pattern=r"^(advance|salary|bonus|fine)$")
+    comment: str = ""
+
+
+def emp_dict(e: Employee):
+    return {"id": e.id, "name": e.name, "position": e.position, "kind": e.kind, "salary": e.salary or 0,
+            "user_id": e.user_id, "phone": e.phone, "active": e.active}
+
+
+@app.get("/api/admin/payroll", dependencies=[Depends(admin_only)])
+def payroll(month: str = "", db: Session = Depends(get_db)):
+    month = month or local_today()[:7]
+    try:
+        y, m = map(int, month.split("-"))
+    except ValueError:
+        raise HTTPException(400, "Месяц в формате ГГГГ-ММ")
+    first = f"{y:04d}-{m:02d}-01"
+    nm = f"{y + (m == 12):04d}-{(m % 12) + 1:02d}-01"
+    last = (datetime.strptime(nm, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    start, end = day_range(first, last)
+    out = []
+    for e in db.scalars(select(Employee).order_by(Employee.active.desc(), Employee.name)):
+        entries = db.scalars(select(PayEntry).where(PayEntry.employee_id == e.id, PayEntry.day >= first,
+                                                    PayEntry.day <= last).order_by(PayEntry.day, PayEntry.id)).all()
+        if e.kind == "percent" and e.user_id:
+            earned = db.scalar(select(func.coalesce(func.sum(Order.waiter_earn), 0)).where(
+                Order.status == "closed", Order.waiter_id == e.user_id,
+                Order.closed_at >= start, Order.closed_at < end)) or 0
+        else:
+            earned = e.salary or 0
+        if not e.active and not entries:
+            continue
+        s = {k: sum(x.amount for x in entries if x.kind == k) for k in ("advance", "salary", "bonus", "fine")}
+        accrued = earned + s["bonus"] - s["fine"]
+        given = s["advance"] + s["salary"]
+        out.append({**emp_dict(e), "earned": earned, "accrued": accrued, "advance": s["advance"],
+                    "paid_salary": s["salary"], "bonus": s["bonus"], "fine": s["fine"], "given": given,
+                    "left": accrued - given,
+                    "entries": [{"id": x.id, "day": x.day, "amount": x.amount, "kind": x.kind, "comment": x.comment}
+                                for x in entries]})
+    return {"month": f"{y:04d}-{m:02d}", "employees": out,
+            "total": {k: sum(e[k] for e in out) for k in ("accrued", "advance", "given", "left")}}
+
+
+@app.get("/api/admin/employees", dependencies=[Depends(admin_only)])
+def employees(db: Session = Depends(get_db)):
+    return [emp_dict(e) for e in db.scalars(select(Employee).order_by(Employee.name))]
+
+
+@app.post("/api/admin/employees", dependencies=[Depends(admin_only)])
+def add_emp(data: EmpIn, db: Session = Depends(get_db)):
+    e = Employee(**data.model_dump())
+    db.add(e)
+    db.commit()
+    return emp_dict(e)
+
+
+@app.put("/api/admin/employees/{eid}", dependencies=[Depends(admin_only)])
+def edit_emp(eid: int, data: EmpIn, db: Session = Depends(get_db)):
+    e = db.get(Employee, eid)
+    if not e:
+        raise HTTPException(404)
+    for k, v in data.model_dump().items():
+        setattr(e, k, v)
+    db.commit()
+    return emp_dict(e)
+
+
+@app.delete("/api/admin/employees/{eid}", dependencies=[Depends(admin_only)])
+def del_emp(eid: int, db: Session = Depends(get_db)):
+    e = db.get(Employee, eid)
+    if not e:
+        raise HTTPException(404)
+    db.execute(delete(PayEntry).where(PayEntry.employee_id == eid))
+    db.delete(e)
+    db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/admin/payroll/entries", dependencies=[Depends(admin_only)])
+def add_entry(data: EntryIn, db: Session = Depends(get_db)):
+    if not db.get(Employee, data.employee_id):
+        raise HTTPException(404, "Сотрудник не найден")
+    x = PayEntry(**{**data.model_dump(), "comment": data.comment[:200]})
+    db.add(x)
+    db.commit()
+    return {"id": x.id}
+
+
+@app.delete("/api/admin/payroll/entries/{xid}", dependencies=[Depends(admin_only)])
+def del_entry(xid: int, db: Session = Depends(get_db)):
+    x = db.get(PayEntry, xid)
+    if not x:
+        raise HTTPException(404)
+    db.delete(x)
+    db.commit()
+    return {"ok": True}
 
 
 # ---------- страницы ----------
