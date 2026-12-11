@@ -2,180 +2,241 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Меню</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chinor Milliy taomlar — меню</title>
+<meta name="theme-color" content="#0f2f78">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday, warm hospitality
-   IDEA a printed tea-house menu card: red cover band, dish list with dotted price leaders
-   PICTURE a laid table seen from the side: plov lagan, teapot with piala, round non bread
-   COLOUR white ground, pomegranate red band, saffron accent, deep plum ink; night plum-black
+/* VOICE warm national tea-house, festive but tidy
+   IDEA a Rishtan ceramic plate + suzani: cobalt glaze, turquoise, gold, ornament borders
+   PICTURE a chinor (plane) tree over a tapchan with plov, teapot and non
+   COLOUR cobalt #0f2f78 dominant, turquoise #1fa7b8 support, saffron gold #f2b21b accent, white ground
    TYPE Unbounded display + Manrope text
-   LAYOUT red band ~30% with name left and picture right; sticky tabs; one column of dishes; order bar at bottom; phone: stacked */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16090d);--ink:light-dark(#2a0d15,#f7e9ec);--soft:light-dark(#7a5a62,#c8a9b1);--red:light-dark(#b3123a,#8e0f2f);--red2:light-dark(#8c0c2c,#5c0a1f);--sun:#f2a900;--line:light-dark(#ecdfe2,#3a1a22);--card:light-dark(#fbf5f6,#22111a)}
+   LAYOUT hero scene band, sticky search+chips, hits carousel, photo card grid (2 col phone, 3 desktop), order bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1530);--ink:light-dark(#10183a,#eef2ff);--soft:light-dark(#5b6385,#a9b3d6);--cob:#0f2f78;--cob2:#0a2160;--tq:#1fa7b8;--gold:#f2b21b;--red:#c8322b;--line:light-dark(#e3e7f3,#1f2c55);--card:light-dark(#ffffff,#111d40);--tint:light-dark(#f3f6fd,#0f1a3a);--sh:light-dark(0 6px 20px #0f2f7814,0 6px 20px #0006)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:130px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+html{scroll-padding-top:140px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:100px}
 button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-.wrap{max-width:900px;margin:0 auto;padding-left:max(16px,4vw);padding-right:max(16px,4vw)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="suz" width="60" height="60" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#ffffff" stroke-opacity=".09" stroke-width="1.5">
+        <circle cx="30" cy="30" r="14"/><circle cx="30" cy="30" r="6"/>
+        <path d="M30 10v6M30 44v6M10 30h6M44 30h6M16 16l4 4M40 40l4 4M44 16l-4 4M16 44l4-4"/>
+        <circle cx="0" cy="0" r="8"/><circle cx="60" cy="0" r="8"/><circle cx="0" cy="60" r="8"/><circle cx="60" cy="60" r="8"/>
+      </g>
+    </pattern>
+    <pattern id="tile" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M20 4 L36 20 L20 36 L4 20 Z" fill="none" stroke="#0f2f78" stroke-opacity=".18" stroke-width="2"/>
+      <circle cx="20" cy="20" r="4" fill="#1fa7b8" fill-opacity=".25"/>
+    </pattern>
+  </defs>
+</svg>
+
 <style>
-.top{background:var(--red);color:#fff}
-.top .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:end;gap:16px;padding-top:28px}
-.top h1{font:700 clamp(32px,6vw,50px)/1.05 Unbounded,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
-.top p{margin:0 0 6px;color:#ffe3ea}
-.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 26px;font-size:14px}
-.meta a{color:#fff}
-.open{display:inline-flex;align-items:center;gap:6px;background:#ffffff24;border-radius:99px;padding:4px 12px}
-.open i{width:8px;height:8px;border-radius:50%;background:#7dff9b}
-.scene{display:block;width:100%;height:auto;max-height:240px}
-.sample{font-size:13px;color:#ffd3de;margin:0;padding:6px 0 10px}
-@media(max-width:600px){.top .wrap{grid-template-columns:1fr}.scene{max-height:170px;order:-1}.meta{margin-bottom:6px}}
+.hero{position:relative;background:var(--cob);color:#fff;overflow:hidden}
+.hero>.bgp{position:absolute;inset:0;width:100%;height:100%}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:end;padding-top:clamp(24px,4vw,48px)}
+.brand{padding-bottom:30px}
+.brand h1{font:800 clamp(40px,7vw,72px)/1 Unbounded,sans-serif;letter-spacing:-.03em;margin:0}
+.brand .sub{font:500 clamp(16px,2.2vw,22px)/1.2 Unbounded,sans-serif;color:var(--gold);margin:6px 0 12px}
+.brand p{margin:0 0 16px;color:#d8e1ff;max-width:34ch}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;background:#ffffff1a;border:1px solid #ffffff2a;border-radius:99px;padding:6px 14px;font-size:14px;color:#fff;text-decoration:none;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#5dffa0;box-shadow:0 0 0 3px #5dffa033}
+.scene{display:block;width:100%;height:auto;max-height:330px}
+.border{height:18px;background:var(--gold);background-image:radial-gradient(circle at 9px 9px,var(--cob) 3px,transparent 4px),linear-gradient(45deg,transparent 40%,var(--red) 40% 60%,transparent 60%),linear-gradient(-45deg,transparent 40%,var(--red) 40% 60%,transparent 60%);background-size:18px 18px}
+@media(max-width:700px){.hero .wrap{grid-template-columns:1fr}.scene{order:-1;max-height:200px;margin:0 -8px}.brand{padding-bottom:22px}}
 </style>
-<header class="top">
+<header class="hero">
+  <svg class="bgp" aria-hidden="true"><rect width="100%" height="100%" fill="url(#suz)"/></svg>
   <div class="wrap">
-    <div>
-      <h1 id="cName">Меню</h1>
+    <div class="brand">
+      <h1 id="cName">Chinor</h1>
+      <div class="sub" id="cSub2">Milliy taomlar</div>
       <p id="cSub"></p>
-      <div class="meta">
-        <span class="open" id="cHoursW"><i></i>Открыто: <span id="cHours"></span></span>
-        <span id="cAddr"></span>
-        <a id="cPhone" href="#"></a>
+      <div class="pills">
+        <span class="pill" id="cHoursW"><i></i><span id="cHours"></span></span>
+        <span class="pill" id="cAddrW"><span id="cAddr"></span></span>
+        <a class="pill" id="cPhone" href="#"></a>
       </div>
     </div>
-    <svg class="scene" viewBox="0 0 420 230" aria-hidden="true">
+    <svg class="scene" viewBox="0 0 520 330" aria-hidden="true">
       <defs>
-        <linearGradient id="lag" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd9ea"/></linearGradient>
-        <linearGradient id="rice" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#e59a1c"/></linearGradient>
-        <linearGradient id="pot" x1="0" x2="1"><stop offset="0" stop-color="#2f6fd1"/><stop offset="1" stop-color="#173f86"/></linearGradient>
-        <radialGradient id="non" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#f6c77a"/><stop offset="1" stop-color="#b86a24"/></radialGradient>
+        <radialGradient id="leaf" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#5fd38a"/><stop offset="1" stop-color="#17804a"/></radialGradient>
+        <radialGradient id="leaf2" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#3fb873"/><stop offset="1" stop-color="#0f5f37"/></radialGradient>
+        <linearGradient id="trunk" x1="0" x2="1"><stop offset="0" stop-color="#b98a5c"/><stop offset="1" stop-color="#6e4a2a"/></linearGradient>
+        <linearGradient id="rice" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#e08f17"/></linearGradient>
+        <linearGradient id="plate" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d6f2"/></linearGradient>
+        <linearGradient id="pot" x1="0" x2="1"><stop offset="0" stop-color="#2f6fd1"/><stop offset="1" stop-color="#0f2f78"/></linearGradient>
+        <radialGradient id="non" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#f6c77a"/><stop offset="1" stop-color="#b06420"/></radialGradient>
       </defs>
-      <rect x="0" y="196" width="420" height="34" fill="#8c0c2c"/>
-      <rect x="0" y="192" width="420" height="6" fill="#d23a5c"/>
-      <!-- non bread -->
-      <ellipse cx="62" cy="194" rx="56" ry="10" fill="#00000030"/>
-      <ellipse cx="62" cy="178" rx="54" ry="18" fill="url(#non)"/>
-      <ellipse cx="62" cy="176" rx="26" ry="8" fill="#e6a85a"/>
-      <g fill="#8a4a16" id="dots"></g>
-      <!-- lagan with plov -->
-      <ellipse cx="215" cy="196" rx="96" ry="10" fill="#00000035"/>
-      <path d="M118 168 Q215 214 312 168 Z" fill="url(#lag)"/>
-      <ellipse cx="215" cy="168" rx="97" ry="14" fill="#f4f7fb"/>
-      <path d="M140 168 Q170 108 215 104 Q262 108 290 168 Z" fill="url(#rice)"/>
+      <!-- chinor tree -->
+      <path d="M262 250 C258 200 250 170 236 140 M262 250 C266 200 280 160 300 132 M262 250 C262 190 262 150 262 110" stroke="url(#trunk)" stroke-width="16" fill="none" stroke-linecap="round"/>
+      <path d="M250 250 h26 l6 -90 h-38 z" fill="url(#trunk)"/>
+      <g id="crown"></g>
+      <!-- tapchan -->
+      <rect x="40" y="250" width="440" height="20" rx="4" fill="#7a4a24"/>
+      <rect x="40" y="246" width="440" height="8" rx="3" fill="#a8693a"/>
+      <rect x="56" y="270" width="14" height="50" fill="#5c3518"/><rect x="450" y="270" width="14" height="50" fill="#5c3518"/>
+      <rect x="70" y="232" width="380" height="16" rx="3" fill="#c8322b"/>
+      <path d="M70 240 h380" stroke="#f2b21b" stroke-width="3" stroke-dasharray="10 8"/>
+      <!-- non -->
+      <ellipse cx="130" cy="232" rx="46" ry="12" fill="url(#non)"/>
+      <ellipse cx="130" cy="230" rx="20" ry="6" fill="#e6a85a"/>
+      <!-- lagan + plov -->
+      <ellipse cx="262" cy="234" rx="86" ry="13" fill="url(#plate)"/>
+      <path d="M190 232 Q216 178 262 174 Q308 178 334 232 Z" fill="url(#rice)"/>
       <g id="grains"></g>
-      <ellipse cx="200" cy="120" rx="16" ry="9" fill="#7a3b1c"/>
-      <ellipse cx="232" cy="126" rx="14" ry="8" fill="#8f4722"/>
-      <path d="M180 140 l12 4 M246 142 l-10 6 M214 136 l2 10" stroke="#ff7a1a" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="215" cy="110" r="9" fill="#efe6cf"/><path d="M215 101 v18 M206 110 h18" stroke="#d7c9a6" stroke-width="2"/>
-      <!-- teapot and piala -->
-      <ellipse cx="365" cy="196" rx="46" ry="7" fill="#00000035"/>
-      <path d="M332 190 Q326 150 352 140 L382 140 Q406 150 400 190 Z" fill="url(#pot)"/>
-      <path d="M340 160 Q366 170 394 160" stroke="#fff" stroke-width="3" fill="none" opacity=".8"/>
-      <path d="M335 170 Q312 158 306 138" stroke="#173f86" stroke-width="7" fill="none" stroke-linecap="round"/>
-      <path d="M398 150 Q416 160 404 180" stroke="#173f86" stroke-width="6" fill="none"/>
-      <rect x="352" y="130" width="30" height="12" rx="4" fill="#2f6fd1"/>
-      <circle cx="367" cy="126" r="5" fill="#f2a900"/>
-      <path d="M296 192 Q290 172 300 168 L322 168 Q330 172 326 192 Z" fill="#fff"/>
-      <path d="M298 176 h26" stroke="#2f6fd1" stroke-width="3"/>
-      <path d="M352 176 h0" stroke="#fff"/>
-      <path d="M300 160 q4 -10 0 -18 M314 160 q4 -10 0 -18" stroke="#ffffffa0" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="250" cy="190" rx="14" ry="8" fill="#7a3b1c"/><ellipse cx="278" cy="196" rx="12" ry="7" fill="#8f4722"/>
+      <path d="M232 210 l12 4 M292 212 l-10 6 M262 204 l2 10" stroke="#ff7a1a" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="262" cy="180" r="8" fill="#efe6cf"/>
+      <path d="M232 168 q4 -12 0 -22 M262 162 q4 -12 0 -22 M292 168 q4 -12 0 -22" stroke="#ffffff70" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <!-- teapot + piala -->
+      <path d="M380 236 Q374 196 398 186 L426 186 Q450 196 444 236 Z" fill="url(#pot)"/>
+      <path d="M388 206 Q412 216 438 206" stroke="#fff" stroke-width="3" fill="none"/>
+      <circle cx="398" cy="214" r="3" fill="#fff"/><circle cx="412" cy="218" r="3" fill="#fff"/><circle cx="426" cy="214" r="3" fill="#fff"/>
+      <path d="M382 214 Q358 202 354 182" stroke="#0f2f78" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M442 196 Q462 206 448 226" stroke="#0f2f78" stroke-width="6" fill="none"/>
+      <rect x="398" y="176" width="28" height="12" rx="4" fill="#2f6fd1"/><circle cx="412" cy="172" r="5" fill="#f2b21b"/>
+      <path d="M338 238 Q332 218 342 214 L364 214 Q372 218 368 238 Z" fill="#fff"/>
+      <path d="M340 222 h26" stroke="#1fa7b8" stroke-width="3"/>
     </svg>
   </div>
-  <div class="wrap" style="height:14px"></div>
+  <div class="border" aria-hidden="true"></div>
 </header>
 
 <style>
-.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-.search{display:flex;align-items:center;gap:8px;padding-top:12px}
-.search input{flex:1;font:inherit;font-size:16px;height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);color:var(--ink)}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.search{position:relative;padding-top:12px}
+.search svg{position:absolute;left:14px;top:calc(12px + 13px);width:18px;height:18px;color:var(--soft)}
+.search input{width:100%;font:inherit;font-size:16px;height:46px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px 0 42px;background:var(--tint);color:var(--ink)}
 .tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:none;height:40px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:transparent;font-weight:700;font-size:15px;white-space:nowrap}
-.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button{flex:none;height:40px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-weight:800;font-size:15px;white-space:nowrap}
+.tabs button.on{background:var(--cob);color:#fff;border-color:var(--cob)}
 </style>
 <nav class="bar">
   <div class="wrap">
-    <div class="search"><input id="q" type="search" placeholder="Поиск блюда…" autocomplete="off" aria-label="Поиск по меню"></div>
+    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Найти блюдо: плов, самса, чай…" autocomplete="off" aria-label="Поиск по меню"></div>
     <div class="tabs" id="tabs"></div>
   </div>
 </nav>
 
 <style>
-main{padding-top:8px}
-.cat h2{font:700 26px/1.1 Unbounded,sans-serif;letter-spacing:-.02em;margin:28px 0 4px}
-.cat>p{margin:0 0 8px;color:var(--soft);font-size:14px}
-.item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:start;padding:16px 0;border-bottom:1px solid var(--line)}
-.ic{width:64px;height:64px;border-radius:16px;display:grid;place-items:center}
-.ic svg{width:40px;height:40px}
-.nm{display:flex;align-items:baseline;gap:8px;font-weight:800;font-size:17px;line-height:1.25}
-.nm::after{content:"";flex:1;border-bottom:2px dotted var(--line);transform:translateY(-4px);min-width:12px}
-.ds{margin:4px 0 6px;color:var(--soft);font-size:14px}
-.tg{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
-.tg span{padding:1px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
-.tg .hit{background:var(--sun);color:#2a0d15;border-color:var(--sun);font-weight:700}
-.pr{text-align:right;display:grid;justify-items:end;gap:8px}
-.pr b{white-space:nowrap;font-size:17px}
-.pr small{display:block;color:var(--soft);font-size:13px;white-space:nowrap;font-weight:400}
-.add{height:40px;min-width:44px;padding:0 14px;border-radius:12px;border:0;background:var(--red);color:#fff;font-weight:800}
-.qty{display:flex;align-items:center;border-radius:12px;background:var(--red);color:#fff}
-.qty button{width:40px;height:40px;border:0;background:none;color:#fff;font-size:20px;font-weight:800}
-.qty span{min-width:20px;text-align:center;font-weight:800}
-.off{opacity:.45}
-.ic.ph{padding:0;border:0;overflow:hidden;cursor:zoom-in;background:var(--card)}
-.ic img{width:100%;height:100%;object-fit:cover;display:block}
-.item.big{grid-template-columns:96px minmax(0,1fr) auto}
-.item.big .ic{width:96px;height:96px}
-.lb{position:fixed;inset:0;z-index:30;background:#000d;display:none;align-items:center;justify-content:center;padding:16px}
-.lb.show{display:flex}
-.lb figure{margin:0;max-width:720px;width:100%;color:#fff}
-.lb img{width:100%;max-height:75vh;object-fit:contain;border-radius:14px;display:block}
-.lb figcaption{display:flex;justify-content:space-between;gap:12px;padding-top:10px;font-weight:800}
+.hits h2,.cat h2{font:700 clamp(22px,3vw,30px)/1.1 Unbounded,sans-serif;letter-spacing:-.02em;margin:30px 0 4px}
+.cat>p{margin:0 0 14px;color:var(--soft)}
+.rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 0 8px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail .card{flex:0 0 min(70vw,260px);scroll-snap-align:start}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid{gap:10px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--sh)}
+.pic{position:relative;aspect-ratio:4/3;background:var(--tint);border:0;padding:0;display:block;width:100%}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic.ph{cursor:zoom-in}
+.pic .ph-ic{position:absolute;inset:0;display:grid;place-items:center}
+.pic .ph-ic svg{width:44%;height:auto}
+.pic .tgs{position:absolute;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:4px}
+.tg{font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:#fff;color:var(--cob)}
+.tg.hit{background:var(--gold);color:#3a2600}
+.tg.new{background:var(--tq);color:#fff}
+.tg.hot{background:var(--red);color:#fff}
+.tg.veg{background:#2f9e5a;color:#fff}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.nm{font-weight:800;font-size:17px;line-height:1.25}
+.ds{margin:0;color:var(--soft);font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.foot{margin-top:auto;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pr b{display:block;font-size:18px;white-space:nowrap;color:var(--cob)}
+:root[data-theme=dark] .pr b{color:#9fb8ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pr b{color:#9fb8ff}}
+.pr small{color:var(--soft);font-size:13px;white-space:nowrap}
+.add{height:42px;min-width:44px;padding:0 14px;border-radius:12px;border:0;background:var(--cob);color:#fff;font-weight:800;white-space:nowrap}
+.add:active{transform:scale(.96)}
+.qty{display:flex;align-items:center;border-radius:12px;background:var(--cob);color:#fff}
+.qty button{width:40px;height:42px;border:0;background:none;color:#fff;font-size:20px;font-weight:800}
+.qty span{min-width:18px;text-align:center;font-weight:800}
+.na{font-size:13px;font-weight:700;color:var(--soft)}
+.card.off{opacity:.55}
+.card.off .pic{filter:grayscale(1)}
 .empty{padding:40px 0;text-align:center;color:var(--soft)}
-@media(max-width:420px){.item.big{grid-template-columns:76px minmax(0,1fr) auto}.item.big .ic{width:76px;height:76px}.item{grid-template-columns:48px minmax(0,1fr) auto;gap:10px}.ic{width:48px;height:48px;border-radius:12px}.ic svg{width:30px;height:30px}}
+@media(max-width:600px){.body{padding:10px 10px 12px}.nm{font-size:15px}.ds{font-size:13px;-webkit-line-clamp:2}.pr b{font-size:16px}.add{padding:0 12px;height:40px}.foot{gap:6px}}
+@media(max-width:380px){.add .t{display:none}}
 </style>
-<main class="wrap" id="menu"><p class="empty" id="loading">Загружаем меню…</p></main>
-<div class="lb" id="lb" role="dialog" aria-label="Фото блюда"><figure><img id="lbImg" alt=""><figcaption><span id="lbName"></span><span id="lbPrice"></span></figcaption></figure></div>
+<main class="wrap" id="menu"><p class="empty">Загружаем меню…</p></main>
 
 <style>
-footer{color:var(--soft);font-size:14px;padding:32px 0 8px}
+.sitefoot{margin-top:48px;background:var(--cob);color:#d8e1ff;position:relative;overflow:hidden}
+.sitefoot .bgp{position:absolute;inset:0;width:100%;height:100%}
+.sitefoot .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;padding-top:32px;padding-bottom:36px}
+.sitefoot h3{font:700 22px/1.1 Unbounded,sans-serif;color:#fff;margin:0 0 8px}
+.sitefoot p{margin:4px 0}
+.sitefoot a{color:#fff}
+.adm{justify-self:end;align-self:start;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #ffffff55;color:#fff;text-decoration:none;font-weight:800}
+.adm svg{width:18px;height:18px}
+@media(max-width:600px){.sitefoot .wrap{grid-template-columns:1fr}.adm{justify-self:start}}
 </style>
-<footer class="wrap">
-  <p id="cFoot"></p>
-  <p id="cSvc"></p>
+<footer class="sitefoot">
+  <div class="border" aria-hidden="true"></div>
+  <svg class="bgp" aria-hidden="true"><rect width="100%" height="100%" fill="url(#suz)"/></svg>
+  <div class="wrap">
+    <div>
+      <h3 id="fName">Chinor</h3>
+      <p id="fAddr"></p>
+      <p id="fPhone"></p>
+      <p id="cFoot"></p>
+      <p id="cSvc"></p>
+    </div>
+    <a class="adm" href="/admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Вход для администратора</a>
+  </div>
 </footer>
 
 <style>
-.ord{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:10px max(16px,4vw) calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);display:none}
+.ord{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:10px max(16px,4vw) calc(10px + env(safe-area-inset-bottom,0px));display:none;pointer-events:none}
 .ord.show{display:block}
-.ord button.main{width:100%;max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;height:52px;border:0;border-radius:14px;background:var(--sun);color:#2a0d15;padding:0 18px;font-weight:800;font-size:16px}
-.sheet{position:fixed;inset:0;z-index:20;background:#0008;display:none;align-items:flex-end;justify-content:center}
+.ord button{pointer-events:auto;width:100%;max-width:640px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;height:56px;border:0;border-radius:16px;background:var(--gold);color:#2a1a00;padding:0 20px;font-weight:800;font-size:16px;box-shadow:0 10px 30px #0f2f7840}
+.sheet{position:fixed;inset:0;z-index:20;background:#0a143099;display:none;align-items:flex-end;justify-content:center}
 .sheet.show{display:flex}
-.panel{background:var(--bg);color:var(--ink);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px max(16px,4vw) calc(20px + env(safe-area-inset-bottom,0px))}
+.panel{background:var(--bg);color:var(--ink);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;padding:20px max(16px,4vw) calc(20px + env(safe-area-inset-bottom,0px))}
 .panel h3{font:700 24px/1.1 Unbounded,sans-serif;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
 .x{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;font-size:20px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.row .qty{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .mini{width:48px;height:48px;border-radius:12px;overflow:hidden;background:var(--tint)}
+.row .mini img{width:100%;height:100%;object-fit:cover}
+.row .nmr{font-weight:700;line-height:1.25}
+.row .nmr small{display:block;color:var(--soft);font-weight:500}
+.row .qty{background:var(--tint);color:var(--ink);border:1px solid var(--line)}
 .row .qty button{color:var(--ink)}
-.row b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .sum{display:grid;gap:4px;padding:14px 0;font-size:15px}
 .sum div{display:flex;justify-content:space-between}
 .sum .tot{font-size:20px;font-weight:800}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .acts button{flex:1 1 160px;height:48px;border-radius:12px;font-weight:800;border:1.5px solid var(--line);background:none}
-.acts .pri{background:var(--red);border-color:var(--red);color:#fff}
+.acts .pri{background:var(--cob);border-color:var(--cob);color:#fff}
 .note{font-size:13px;color:var(--soft);margin:10px 0 0}
-.waiter{display:none;text-align:center;padding:10px 0}
+.waiter{display:none;text-align:center;padding:14px;margin-top:12px;border-radius:16px;background:var(--tint)}
 .waiter.show{display:block}
-.waiter big{display:block;font:700 34px/1.1 Unbounded,sans-serif;margin:6px 0}
+.waiter big{display:block;font:800 44px/1.1 Unbounded,sans-serif;margin:4px 0;color:var(--cob)}
+.lb{position:fixed;inset:0;z-index:30;background:#000d;display:none;align-items:center;justify-content:center;padding:16px}
+.lb.show{display:flex}
+.lb figure{margin:0;max-width:760px;width:100%;color:#fff}
+.lb img{width:100%;max-height:72vh;object-fit:contain;border-radius:16px;display:block}
+.lb figcaption{padding-top:12px}
+.lb figcaption b{display:flex;justify-content:space-between;gap:12px;font-size:18px}
+.lb figcaption p{margin:4px 0 0;color:#cfd6ee}
 </style>
-<div class="ord" id="ord"><button class="main" id="openOrd"><span id="ordCount">Заказ</span><span id="ordSum"></span></button></div>
+<div class="ord" id="ord"><button id="openOrd"><span id="ordCount">Заказ</span><span id="ordSum"></span></button></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Ваш заказ">
   <div class="panel">
     <h3>Ваш заказ <button class="x" id="close" aria-label="Закрыть">✕</button></h3>
@@ -190,80 +251,81 @@ footer{color:var(--soft);font-size:14px;padding:32px 0 8px}
     <p class="note" id="note">Заказ не отправляется автоматически — это список для официанта.</p>
   </div>
 </div>
+<div class="lb" id="lb" role="dialog" aria-label="Фото блюда"><figure><img id="lbImg" alt=""><figcaption><b><span id="lbName"></span><span id="lbPrice"></span></b><p id="lbDesc"></p></figcaption></figure></div>
 
 <script>
 {
-const COLORS=["#ffe0b3","#ffd6c2","#d9f2c4","#f7dfb8","#cfe3ff","#ffd3e0"];
-const ICONKEYS=["hot","soup","salad","bake","drink","sweet"];
-let CATS=[],MENU=[],SET={},SERVICE=0;
-const TAG={hit:["hit","Хит"],veg:["","Без мяса"],hot:["","Острое"],new:["hit","Новинка"]};
-const ICON={
- hot:'<svg viewBox="0 0 40 40"><path d="M4 22h32q-2 12-16 12T4 22z" fill="#b3123a"/><path d="M8 22q4-12 12-12t12 12z" fill="#e59a1c"/><circle cx="18" cy="15" r="3" fill="#7a3b1c"/></svg>',
- soup:'<svg viewBox="0 0 40 40"><path d="M4 18h32q-2 16-16 16T4 18z" fill="#b3123a"/><ellipse cx="20" cy="18" rx="16" ry="4" fill="#e8762a"/><path d="M14 12q2-4 0-8M22 12q2-4 0-8" stroke="#b3123a" stroke-width="2" fill="none"/></svg>',
- salad:'<svg viewBox="0 0 40 40"><path d="M4 20h32q-2 14-16 14T4 20z" fill="#2f8a3a"/><circle cx="14" cy="18" r="5" fill="#e23b3b"/><circle cx="25" cy="17" r="5" fill="#e23b3b"/><path d="M18 14q2-6 8-6" stroke="#2f8a3a" stroke-width="3" fill="none"/></svg>',
- bake:'<svg viewBox="0 0 40 40"><ellipse cx="20" cy="22" rx="17" ry="11" fill="#c47a2c"/><ellipse cx="20" cy="21" rx="8" ry="5" fill="#e6a85a"/></svg>',
- drink:'<svg viewBox="0 0 40 40"><path d="M7 16h20q0 16-10 16T7 16z" fill="#2f6fd1"/><path d="M27 19q7 0 5 7-1 3-7 3" stroke="#2f6fd1" stroke-width="3" fill="none"/><path d="M13 12q2-4 0-8M19 12q2-4 0-8" stroke="#2f6fd1" stroke-width="2" fill="none"/></svg>',
- sweet:'<svg viewBox="0 0 40 40"><path d="M6 24l14-14 14 14z" fill="#d98b2b"/><path d="M6 24h28v8H6z" fill="#b3123a"/><path d="M10 24l10-10 10 10" stroke="#f4cf7a" stroke-width="2" fill="none"/></svg>'
-};
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt=n=>n.toLocaleString("ru-RU").replace(/ /g," ")+" сум";
-let cart={};
-try{cart=JSON.parse(localStorage.getItem("cafe-cart")||"{}")||{}}catch(e){cart={}}
-const save=()=>{try{localStorage.setItem("cafe-cart",JSON.stringify(cart))}catch(e){}};
 const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Number(n||0).toLocaleString("ru-RU").replace(/ /g," ")+" сум";
+const TAG={hit:"Хит",new:"Новинка",veg:"Без мяса",hot:"Острое"};
+const ICONS=[
+ '<svg viewBox="0 0 40 40"><path d="M4 22h32q-2 12-16 12T4 22z" fill="#0f2f78"/><path d="M8 22q4-12 12-12t12 12z" fill="#f2b21b"/><circle cx="18" cy="15" r="3" fill="#7a3b1c"/></svg>',
+ '<svg viewBox="0 0 40 40"><path d="M4 18h32q-2 16-16 16T4 18z" fill="#0f2f78"/><ellipse cx="20" cy="18" rx="16" ry="4" fill="#e8762a"/><path d="M14 12q2-4 0-8M22 12q2-4 0-8" stroke="#1fa7b8" stroke-width="2" fill="none"/></svg>',
+ '<svg viewBox="0 0 40 40"><path d="M4 20h32q-2 14-16 14T4 20z" fill="#0f2f78"/><circle cx="14" cy="18" r="5" fill="#c8322b"/><circle cx="25" cy="17" r="5" fill="#c8322b"/><path d="M18 14q2-6 8-6" stroke="#2f9e5a" stroke-width="3" fill="none"/></svg>',
+ '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="22" rx="17" ry="11" fill="#c47a2c"/><ellipse cx="20" cy="21" rx="8" ry="5" fill="#e6a85a"/><circle cx="13" cy="20" r="1" fill="#6a3b10"/><circle cx="27" cy="23" r="1" fill="#6a3b10"/></svg>',
+ '<svg viewBox="0 0 40 40"><path d="M7 16h20q0 16-10 16T7 16z" fill="#0f2f78"/><path d="M27 19q7 0 5 7-1 3-7 3" stroke="#0f2f78" stroke-width="3" fill="none"/><path d="M13 12q2-4 0-8M19 12q2-4 0-8" stroke="#1fa7b8" stroke-width="2" fill="none"/></svg>',
+ '<svg viewBox="0 0 40 40"><path d="M6 24l14-14 14 14z" fill="#f2b21b"/><path d="M6 24h28v8H6z" fill="#c8322b"/><path d="M10 24l10-10 10 10" stroke="#fff" stroke-width="2" fill="none"/></svg>'
+];
+let CATS=[],MENU=[],SET={},SERVICE=0,cart={};
+try{cart=JSON.parse(localStorage.getItem("chinor-cart")||"{}")||{}}catch(e){cart={}}
+const save=()=>{try{localStorage.setItem("chinor-cart",JSON.stringify(cart))}catch(e){}};
 
-// scene decoration
-{let s=7,r=()=>(s=s*16807%2147483647)/2147483647;
- $("dots").innerHTML=Array.from({length:14},()=>{const a=r()*6.28,d=10+r()*12;return `<circle cx="${(62+Math.cos(a)*d*1.9).toFixed(1)}" cy="${(176+Math.sin(a)*d*.55).toFixed(1)}" r="1.4"/>`}).join("");
- $("grains").innerHTML=Array.from({length:40},()=>{const x=150+r()*130,y=118+r()*46;return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="3" ry="1.2" fill="#fff2c4" opacity=".7" transform="rotate(${(r()*180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`}).join("")}
+// дерево и рис в шапке
+{let s=11;const r=()=>(s=s*16807%2147483647)/2147483647;
+ const blobs=[[262,92,78],[196,118,58],[330,112,62],[150,150,40],[372,148,44],[230,60,48],[300,58,50],[262,140,60]];
+ $("crown").innerHTML=blobs.map(([x,y,R],i)=>`<circle cx="${x}" cy="${y}" r="${R}" fill="url(#${i%2?"leaf2":"leaf"})"/>`).join("")+
+  Array.from({length:28},()=>{const a=r()*6.283,d=r()*110,x=262+Math.cos(a)*d*1.5,y=100+Math.sin(a)*d*.55;return `<path d="M${x.toFixed(0)} ${y.toFixed(0)} l5 -6 l5 6 l-5 5z" fill="#9ff0b8" opacity="${(.12+r()*.18).toFixed(2)}"/>`}).join("");
+ $("grains").innerHTML=Array.from({length:44},()=>{const x=198+r()*128,y=190+r()*38;return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="3" ry="1.2" fill="#fff2c4" opacity=".7" transform="rotate(${(r()*180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`}).join("")}
 
-
+function pic(m,c){
+  const tags=m.t.filter(t=>TAG[t]).map(t=>`<span class="tg ${t}">${TAG[t]}</span>`).join("");
+  if(m.photo)return `<button class="pic ph" data-ph="${m.id}" aria-label="Фото: ${esc(m.n)}"><img src="${m.photo}" alt="${esc(m.n)}" loading="lazy"><span class="tgs">${tags}</span></button>`;
+  return `<div class="pic"><svg width="100%" height="100%" style="position:absolute;inset:0" aria-hidden="true"><rect width="100%" height="100%" fill="url(#tile)"/></svg><span class="ph-ic">${ICONS[c.icon]}</span><span class="tgs">${tags}</span></div>`;
+}
 function ctrl(m){
-  if(m.off)return `<span class="tg"><span>Нет в наличии</span></span>`;
+  if(m.off)return `<span class="na">Нет в наличии</span>`;
   const q=cart[m.id]||0;
   return q?`<div class="qty"><button data-m="${m.id}" aria-label="Убрать">−</button><span>${q}</span><button data-p="${m.id}" aria-label="Добавить">+</button></div>`
-          :`<button class="add" data-p="${m.id}" aria-label="Добавить ${esc(m.n)}">+ Добавить</button>`;
+          :`<button class="add" data-p="${m.id}" aria-label="Добавить ${esc(m.n)}">+<span class="t"> В заказ</span></button>`;
 }
+const card=m=>{const c=CATS.find(x=>x.id===m.c)||{icon:0};return `<article class="card${m.off?" off":""}">${pic(m,c)}
+  <div class="body"><div class="nm">${esc(m.n)}</div>${m.d?`<p class="ds">${esc(m.d)}</p>`:""}
+  <div class="foot"><div class="pr"><b>${fmt(m.p)}</b><small>${esc(m.w)}</small></div>${ctrl(m)}</div></div></article>`};
+
 function render(){
   const q=$("q").value.trim().toLowerCase();
-  const html=CATS.map(c=>{
+  let html="";
+  const hits=MENU.filter(m=>m.t.includes("hit")&&!m.off);
+  if(!q&&hits.length>1)html+=`<section class="hits"><h2>Хиты Chinor</h2><div class="rail">${hits.map(card).join("")}</div></section>`;
+  html+=CATS.map(c=>{
     const items=MENU.filter(m=>m.c===c.id&&(!q||(m.n+" "+m.d).toLowerCase().includes(q)));
     if(!items.length)return "";
-    return `<section class="cat" id="${c.id}"><h2>${esc(c.name)}</h2>${c.note?`<p>${esc(c.note)}</p>`:""}`+
-      items.map(m=>`<div class="item${m.off?" off":""}${m.photo?" big":""}">
-        ${m.photo?`<button class="ic ph" data-ph="${m.id}" aria-label="Фото: ${esc(m.n)}"><img src="${m.photo}" alt="${esc(m.n)}" loading="lazy"></button>`:`<div class="ic" style="background:${c.color}">${ICON[c.icon]||""}</div>`}
-        <div><div class="nm">${esc(m.n)}</div>${m.d?`<p class="ds">${esc(m.d)}</p>`:""}
-          <div class="tg">${m.t.filter(t=>TAG[t]).map(t=>`<span class="${TAG[t][0]}">${TAG[t][1]}</span>`).join("")}</div></div>
-        <div class="pr"><b>${fmt(m.p)}<small>${esc(m.w)}</small></b>${ctrl(m)}</div></div>`).join("")+`</section>`;
+    return `<section class="cat" id="${c.id}"><h2>${esc(c.name)}</h2>${c.note?`<p>${esc(c.note)}</p>`:""}<div class="grid">${items.map(card).join("")}</div></section>`;
   }).join("");
-  $("menu").innerHTML=html||`<p class="empty">Ничего не нашлось по запросу «${esc(q)}»</p>`;
+  $("menu").innerHTML=html.includes("cat")?html:`<p class="empty">Ничего не нашлось по запросу «${esc(q)}»</p>`;
   renderOrder();
 }
-function totals(){
-  let n=0,s=0;for(const m of MENU){const k=cart[m.id]||0;n+=k;s+=k*m.p}
-  const svc=Math.round(s*SERVICE);return {n,s,svc,all:s+svc};
-}
+function totals(){let n=0,s=0;for(const m of MENU){const k=cart[m.id]||0;n+=k;s+=k*m.p}const svc=Math.round(s*SERVICE);return {n,s,svc,all:s+svc}}
 const plural=n=>n%10==1&&n%100!=11?"позиция":[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?"позиции":"позиций";
+const pct=()=>Math.round(SERVICE*1000)/10;
 function renderOrder(){
   const t=totals();
   $("ord").classList.toggle("show",t.n>0);
-  $("ordCount").textContent=`Заказ · ${t.n} ${plural(t.n)}`;
+  $("ordCount").textContent=`Мой заказ · ${t.n} ${plural(t.n)}`;
   $("ordSum").textContent=fmt(t.s);
   const list=MENU.filter(m=>cart[m.id]);
-  $("rows").innerHTML=list.length?list.map(m=>`<div class="row"><span>${esc(m.n)}</span><div class="qty"><button data-m="${m.id}" aria-label="Убрать">−</button><span>${cart[m.id]}</span><button data-p="${m.id}" aria-label="Добавить">+</button></div><b>${fmt(cart[m.id]*m.p)}</b></div>`).join(""):`<p class="empty">Пока пусто — добавьте блюда из меню.</p>`;
-  $("sum").innerHTML=`<div><span>Блюда</span><span>${fmt(t.s)}</span></div>${t.svc?`<div><span>Обслуживание ${Math.round(SERVICE*1000)/10}%</span><span>${fmt(t.svc)}</span></div>`:""}<div class="tot"><span>Итого</span><span>${fmt(t.all)}</span></div>`;
+  $("rows").innerHTML=list.length?list.map(m=>`<div class="row"><div class="mini">${m.photo?`<img src="${m.photo}" alt="">`:""}</div><div class="nmr">${esc(m.n)}<small>${fmt(cart[m.id]*m.p)}</small></div><div class="qty"><button data-m="${m.id}" aria-label="Убрать">−</button><span>${cart[m.id]}</span><button data-p="${m.id}" aria-label="Добавить">+</button></div></div>`).join(""):`<p class="empty">Пока пусто — добавьте блюда из меню.</p>`;
+  $("sum").innerHTML=`<div><span>Блюда</span><span>${fmt(t.s)}</span></div>${t.svc?`<div><span>Обслуживание ${pct()}%</span><span>${fmt(t.svc)}</span></div>`:""}<div class="tot"><span>Итого</span><span>${fmt(t.all)}</span></div>`;
   if(!t.n)$("sheet").classList.remove("show");
 }
-function change(id,d){
-  cart[id]=Math.max(0,(cart[id]||0)+d);if(!cart[id])delete cart[id];
-  save();render();
-}
+function change(id,d){cart[id]=Math.max(0,(cart[id]||0)+d);if(!cart[id])delete cart[id];save();render()}
+
 document.addEventListener("click",e=>{
-  const p=e.target.closest("[data-p]"),m=e.target.closest("[data-m]"),c=e.target.closest("[data-c]");
+  const p=e.target.closest("[data-p]"),m=e.target.closest("[data-m]"),c=e.target.closest("[data-c]"),ph=e.target.closest("[data-ph]");
   if(p)change(p.dataset.p,1);
   if(m)change(m.dataset.m,-1);
-  const ph=e.target.closest("[data-ph]");
-  if(ph){const it=MENU.find(x=>x.id===ph.dataset.ph);if(it){$("lbImg").src=it.photo;$("lbImg").alt=it.n;$("lbName").textContent=it.n;$("lbPrice").textContent=fmt(it.p);$("lb").classList.add("show")}}
+  if(ph){const it=MENU.find(x=>x.id===ph.dataset.ph);if(it){$("lbImg").src=it.photo;$("lbImg").alt=it.n;$("lbName").textContent=it.n;$("lbPrice").textContent=fmt(it.p);$("lbDesc").textContent=it.d||"";$("lb").classList.add("show")}return}
   if(e.target.closest("#lb"))$("lb").classList.remove("show");
   if(c){$("q").value="";render();const el=$(c.dataset.c);if(el)el.scrollIntoView({behavior:"smooth"})}
 });
@@ -273,42 +335,39 @@ $("close").onclick=()=>$("sheet").classList.remove("show");
 $("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")$("sheet").classList.remove("show")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("sheet").classList.remove("show");$("lb").classList.remove("show")}});
 $("clear").onclick=()=>{cart={};save();render()};
-$("show").onclick=()=>{
-  const tbl=(location.hash.match(/^#table(\d+)$/)||[])[1];
-  $("tbl").textContent=tbl||"—";$("waiter").classList.add("show");
-  $("waiter").scrollIntoView({behavior:"smooth",block:"nearest"});
-};
+$("show").onclick=()=>{const tbl=(location.hash.match(/^#table(\d+)$/)||[])[1];$("tbl").textContent=tbl||"—";$("waiter").classList.add("show");$("waiter").scrollIntoView({behavior:"smooth",block:"nearest"})};
 $("copy").onclick=async()=>{
   const t=totals();
-  const txt=MENU.filter(m=>cart[m.id]).map(m=>`${m.n} × ${cart[m.id]} — ${fmt(cart[m.id]*m.p)}`).join("\n")+`\nИтого с обслуживанием: ${fmt(t.all)}`;
-  try{await navigator.clipboard.writeText(txt);$("note").textContent="Список скопирован — можно отправить в Telegram."}
-  catch(err){$("note").textContent="Не удалось скопировать. Покажите экран официанту."}
+  const txt=MENU.filter(m=>cart[m.id]).map(m=>`${m.n} × ${cart[m.id]} — ${fmt(cart[m.id]*m.p)}`).join("\n")+`\nИтого: ${fmt(t.all)}`;
+  try{await navigator.clipboard.writeText(txt);$("note").textContent="Список скопирован."}catch(err){$("note").textContent="Не удалось скопировать. Покажите экран официанту."}
 };
 
-// active tab follows scroll
 const tabObs=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){
   document.querySelectorAll(".tabs button").forEach(b=>{const on=b.dataset.c===en.target.id;b.classList.toggle("on",on);if(on)b.scrollIntoView({block:"nearest",inline:"nearest"})})}
-},{rootMargin:"-140px 0px -60% 0px"});
+},{rootMargin:"-150px 0px -60% 0px"});
 const mo=new MutationObserver(()=>document.querySelectorAll(".cat").forEach(s=>tabObs.observe(s)));
 mo.observe($("menu"),{childList:true});
+
+function splitName(n){const i=n.indexOf(" ");return i>0?[n.slice(0,i),n.slice(i+1)]:[n,""]}
 async function load(){
   try{
     const r=await fetch("/api/menu",{cache:"no-store"});
     if(!r.ok)throw new Error(r.status);
     const d=await r.json();
-    SET=d.settings||{};
-    SERVICE=(parseFloat(SET.service)||0)/100;
-    CATS=d.categories.map((c,i)=>({id:"c"+c.id,name:c.name,note:c.note,color:COLORS[i%COLORS.length],icon:ICONKEYS[i%ICONKEYS.length]}));
-    MENU=d.items.map(i=>({id:"d"+i.id,c:"c"+i.category_id,n:i.name,d:i.description,w:i.weight,p:i.price,t:i.tags,off:!i.available,photo:i.photo_id?"/img/"+Number(i.photo_id):""}));
+    SET=d.settings||{};SERVICE=(parseFloat(SET.service)||0)/100;
+    CATS=d.categories.map((c,i)=>({id:"c"+c.id,name:c.name,note:c.note,icon:i%ICONS.length}));
+    MENU=d.items.map(i=>({id:"d"+i.id,c:"c"+i.category_id,n:i.name,d:i.description,w:i.weight,p:i.price,t:i.tags||[],off:!i.available,photo:i.photo_id?"/img/"+Number(i.photo_id):""}));
     for(const k in cart)if(!MENU.some(m=>m.id===k&&!m.off))delete cart[k];
-    document.title=SET.name||"Меню";
-    $("cName").textContent=SET.name||"Меню";
+    const nm=SET.name||"Chinor",[a,b]=splitName(nm);
+    document.title=nm+" — меню";
+    $("cName").textContent=a;$("cSub2").textContent=b;$("cSub2").style.display=b?"":"none";
     $("cSub").textContent=SET.subtitle||"";
-    $("cHours").textContent=SET.hours||"";$("cHoursW").style.display=SET.hours?"":"none";
-    $("cAddr").textContent=SET.address||"";
-    $("cPhone").textContent=SET.phone||"";$("cPhone").href="tel:"+(SET.phone||"").replace(/[^+\d]/g,"");
+    $("cHours").textContent=SET.hours?"Открыто "+SET.hours:"";$("cHoursW").style.display=SET.hours?"":"none";
+    $("cAddr").textContent=SET.address||"";$("cAddrW").style.display=SET.address?"":"none";
+    $("cPhone").textContent=SET.phone||"";$("cPhone").href="tel:"+(SET.phone||"").replace(/[^+\d]/g,"");$("cPhone").style.display=SET.phone?"":"none";
+    $("fName").textContent=nm;$("fAddr").textContent=SET.address||"";$("fPhone").textContent=SET.phone||"";
     $("cFoot").textContent=SET.footer||"";
-    $("cSvc").textContent=SERVICE?`Обслуживание ${Math.round(SERVICE*1000)/10}% добавляется к счёту.`:"";
+    $("cSvc").textContent=SERVICE?`Обслуживание ${pct()}% добавляется к счёту.`:"";
     $("tabs").innerHTML=CATS.filter(c=>MENU.some(m=>m.c===c.id)).map(c=>`<button data-c="${c.id}">${esc(c.name)}</button>`).join("");
     render();
   }catch(err){$("menu").innerHTML='<p class="empty">Не удалось загрузить меню. Обновите страницу.</p>'}
