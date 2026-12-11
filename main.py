@@ -73,7 +73,7 @@ class Setting(Base):
 
 
 DEFAULT_SETTINGS = {
-    "name": "Chinor Milliy taomlar",
+    "name": "Chinor Milliy taomlari",
     "subtitle": "Национальная узбекская кухня, свежий хлеб из тандыра",
     "address": "Ташкент, ул. Примерная, 12",
     "phone": "+998 90 123-45-67",
