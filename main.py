@@ -117,6 +117,8 @@ class Order(Base):
     pay_card = Column(Integer, default=0)
     pay_transfer = Column(Integer, default=0)
     pay_debt = Column(Integer, default=0)
+    pay_comp = Column(Integer, default=0)  # греф — за счёт заведения, уходит в расходы
+    comp_name = Column(String(150), default="")
     debt_name = Column(String(150), default="")
     debt_phone = Column(String(50), default="")
     debt_paid = Column(Integer, default=0)
@@ -213,9 +215,11 @@ def migrate():
     """Добавляет новые колонки в уже существующие таблицы."""
     cols = {c["name"] for c in inspect(engine).get_columns("orders")}
     with engine.begin() as con:
-        for col in ("waiter_earn", "pay_cash", "pay_card", "pay_transfer", "pay_debt"):
+        for col in ("waiter_earn", "pay_cash", "pay_card", "pay_transfer", "pay_debt", "pay_comp"):
             if col not in cols:
                 con.execute(text(f"ALTER TABLE orders ADD COLUMN {col} INTEGER DEFAULT 0"))
+        if "comp_name" not in cols:
+            con.execute(text("ALTER TABLE orders ADD COLUMN comp_name VARCHAR(150) DEFAULT ''"))
 
 
 def load_menu(db):
@@ -615,7 +619,8 @@ def calc(db, o: Order):
 
 def parts(o: Order):
     """Как оплачен счёт: {'cash':…, 'card':…, 'transfer':…, 'debt':…}."""
-    p = {"cash": o.pay_cash or 0, "card": o.pay_card or 0, "transfer": o.pay_transfer or 0, "debt": o.pay_debt or 0}
+    p = {"cash": o.pay_cash or 0, "card": o.pay_card or 0, "transfer": o.pay_transfer or 0, "debt": o.pay_debt or 0,
+         "comp": o.pay_comp or 0}
     if not any(p.values()) and o.payment in p and o.status == "closed":
         p[o.payment] = o.total  # старые заказы, закрытые одной оплатой
     return p
@@ -631,7 +636,7 @@ def order_dict(db, o: Order, full=True):
          "status": o.status, "note": o.note or "", "created_at": iso(o.created_at), "closed_at": iso(o.closed_at),
          "payment": o.payment, "subtotal": sub, "service": svc, "total": tot,
          "debt_name": o.debt_name, "debt_phone": o.debt_phone, "debt_paid": o.debt_paid or 0,
-         "closed_by": o.closed_by, "waiter_earn": o.waiter_earn or 0, "parts": parts(o)}
+         "closed_by": o.closed_by, "waiter_earn": o.waiter_earn or 0, "parts": parts(o), "comp_name": o.comp_name or ""}
     if full:
         d["items"] = [{"id": i.id, "item_id": i.item_id, "name": i.name, "price": i.price, "qty": i.qty,
                        "comment": i.comment, "ticket_id": i.ticket_id} for i in order_items(db, o.id)]
@@ -750,6 +755,8 @@ def remove_line(oid: int, line_id: int, db: Session = Depends(get_db), me: Me = 
 
 
 class CloseIn(BaseModel):
+    comp: bool = False
+    comp_name: str = ""
     cash: int = Field(default=0, ge=0)
     card: int = Field(default=0, ge=0)
     transfer: int = Field(default=0, ge=0)
@@ -767,6 +774,20 @@ def close_order(oid: int, data: CloseIn, db: Session = Depends(get_db), me: Me =
     if not order_items(db, o.id):
         raise HTTPException(400, "В заказе нет блюд — его можно только отменить")
     sub, svc, tot = calc(db, o)
+    if data.comp:
+        if me.role != "admin":
+            raise HTTPException(403, "Греф может закрыть только админ")
+        if not data.comp_name.strip():
+            raise HTTPException(400, "Укажите, кому был греф")
+        o.subtotal, o.service, o.total = sub, 0, sub
+        o.waiter_earn = 0
+        o.pay_cash = o.pay_card = o.pay_transfer = o.pay_debt = 0
+        o.pay_comp, o.comp_name = sub, data.comp_name.strip()[:150]
+        o.payment, o.status, o.closed_at, o.closed_by = "comp", "closed", now(), me.name
+        for t in db.scalars(select(Ticket).where(Ticket.order_id == o.id, Ticket.status == "new")):
+            t.status, t.done_at = "done", now()
+        db.commit()
+        return order_dict(db, o)
     paid = data.cash + data.card + data.transfer
     if paid > tot:
         raise HTTPException(400, "Сумма оплат больше счёта")
@@ -913,12 +934,21 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
                                             Order.closed_at < end)).all()
     cancelled = db.scalar(select(func.count(Order.id)).where(Order.status == "cancelled",
                                                              Order.closed_at >= start, Order.closed_at < end))
-    pay = {"cash": 0, "card": 0, "transfer": 0, "debt": 0}
+    pay = {"cash": 0, "card": 0, "transfer": 0, "debt": 0, "comp": 0}
+    comps = []
     waiters, items, days, wdays = {}, {}, {}, {}
     off = TZ.utcoffset(None)
     for o in closed:
         for k, v in parts(o).items():
             pay[k] += v
+        if o.payment == "comp":
+            comps.append({"id": o.id, "date": iso(o.closed_at), "name": o.comp_name, "amount": o.pay_comp or o.total,
+                          "table_no": o.table_no, "by": o.closed_by, "waiter_name": o.waiter_name})
+            for ln in order_items(db, o.id):
+                it = items.setdefault(ln.name, {"name": ln.name, "qty": 0, "sum": 0})
+                it["qty"] += ln.qty
+                it["sum"] += ln.qty * ln.price
+            continue
         w = waiters.setdefault(o.waiter_name or "—", {"name": o.waiter_name or "—", "orders": 0, "guests": 0, "total": 0, "earn": 0})
         w["orders"] += 1
         w["guests"] += o.guests or 0
@@ -939,14 +969,16 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
             it = items.setdefault(k, {"name": k, "qty": 0, "sum": 0})
             it["qty"] += ln.qty
             it["sum"] += ln.qty * ln.price
-    total = sum(o.total for o in closed)
+    paid_orders = [o for o in closed if o.payment != "comp"]
+    total = sum(o.total for o in paid_orders)
     open_now = db.scalar(select(func.count(Order.id)).where(Order.status == "open"))
     return {
         "from": d1, "to": d2,
-        "orders": len(closed), "cancelled": cancelled or 0, "open_now": open_now or 0,
+        "orders": len(paid_orders), "cancelled": cancelled or 0, "open_now": open_now or 0,
         "guests": sum(o.guests or 0 for o in closed),
-        "total": total, "service": sum(o.service for o in closed),
-        "avg": round(total / len(closed)) if closed else 0,
+        "total": total, "service": sum(o.service for o in paid_orders),
+        "avg": round(total / len(paid_orders)) if paid_orders else 0,
+        "comps": comps, "comp_total": sum(c["amount"] for c in comps),
         "payments": pay,
         "items": sorted(items.values(), key=lambda x: (-x["qty"], x["name"])),
         "waiters": sorted(waiters.values(), key=lambda x: -x["total"]),

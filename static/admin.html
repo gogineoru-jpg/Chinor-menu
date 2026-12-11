@@ -70,6 +70,8 @@ details.ord .btn{margin:4px 0 8px}
 .danger{border-top:2px dashed #f3c4c0;margin-top:30px}
 .pay{font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--card)}
 .pay.debt{background:#fdecea;color:var(--red)}
+.pay.comp{background:#fff3dd;color:#8a5200}
+.kp.comp b{color:#8a5200}
 .empty{padding:26px 0;color:var(--soft);text-align:center}
 
 /* долги */
@@ -330,8 +332,8 @@ const token=localStorage.getItem("chinorToken");
 if(!token||localStorage.getItem("chinorRole")!=="admin")location.replace("/");
 $("lsw").innerHTML=I18N.switcher();
 let D={settings:{},categories:[],items:[]},edit=null,newPhoto=null,photoId=null,upId=null,dShow="open",uEdit=null;
-const PAY={cash:"Наличные",card:"Терминал",transfer:"Перевод",debt:"В долг",mixed:"Частями"};
-const partsTxt=o=>Object.entries(o.parts||{}).filter(([k,v])=>v>0).map(([k,v])=>k==="debt"?`<b style="color:var(--red)">${PAY[k]}: ${fmt(v)}${o.debt_name?" ("+esc(o.debt_name)+")":""}</b>`:`${PAY[k]}: ${fmt(v)}`).join(" + ");
+const PAY={cash:"Наличные",card:"Терминал",transfer:"Перевод",debt:"В долг",mixed:"Частями",comp:"Греф"};
+const partsTxt=o=>Object.entries(o.parts||{}).filter(([k,v])=>v>0).map(([k,v])=>k==="debt"?`<b style="color:var(--red)">${PAY[k]}: ${fmt(v)}${o.debt_name?" ("+esc(o.debt_name)+")":""}</b>`:k==="comp"?`<b style="color:#8a5200">${PAY[k]}: ${fmt(v)} → ${esc(o.comp_name)}</b>`:`${PAY[k]}: ${fmt(v)}`).join(" + ");
 
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2400)}
 async function api(path,opt={}){
@@ -372,12 +374,14 @@ async function loadReport(){
         <div class="kp"><small>Гостей</small><b>${r.guests}</b></div>
         <div class="kp"><small>Средний чек</small><b>${num(r.avg)}</b></div>
         <div class="kp debt"><small>Записано в долг</small><b>${num(r.payments.debt)}</b></div>
+        <div class="kp comp"><small>Греф (расходы)</small><b>${num(r.comp_total)}</b></div>
         <div class="kp"><small>Официантам (${esc(r.waiter_pct)}%)</small><b>${num(r.waiters_earn)}</b></div>
         <div class="kp"><small>Открыто столов сейчас</small><b>${r.open_now}</b></div>
       </div>
       <p class="soft" style="font-size:14px;margin:8px 0 0">В том числе обслуживание: ${fmt(r.service)}. Отменено заказов: ${r.cancelled}. Всего непогашенных долгов: <b style="color:var(--red)">${fmt(debtLeft)}</b>.</p>
       <div class="two">
-        <div><h2 class="sec">Оплата</h2><div class="bars">${Object.entries(r.payments).map(([k,v])=>`<div class="bar"><span>${PAY[k]}</span><span class="tr"><i style="width:${v/pmax*100}%;${k==="debt"?"background:var(--red)":""}"></i></span><b>${fmt(v)}</b></div>`).join("")}</div>
+        <div><h2 class="sec">Оплата</h2><div class="bars">${Object.entries(r.payments).map(([k,v])=>`<div class="bar"><span>${PAY[k]}</span><span class="tr"><i style="width:${v/pmax*100}%;${k==="debt"?"background:var(--red)":k==="comp"?"background:var(--sun)":""}"></i></span><b>${fmt(v)}</b></div>`).join("")}</div>
+          <h2 class="sec">Расходы: греф</h2>${r.comps.length?`<div class="scroll"><table><thead><tr><th>Дата</th><th>Кому</th><th>Стол</th><th class="n">Сумма</th></tr></thead><tbody>${r.comps.map(c=>`<tr><td>${new Date(c.date).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td><b>${esc(c.name)}</b><br><small class="soft">${esc(c.by)}</small></td><td>${esc(tableName(c.table_no))}</td><td class="n">${fmt(c.amount)}</td></tr>`).join("")}<tr><td colspan="3"><b>Итого греф</b></td><td class="n"><b>${fmt(r.comp_total)}</b></td></tr></tbody></table></div>`:`<p class="soft">Грефа не было</p>`}
           <h2 class="sec">Официанты: заработок ${esc(r.waiter_pct)}%</h2>${r.waiters.length?`<div class="scroll"><table><thead><tr><th>Имя</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Выручка</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiters.map(w=>`<tr><td>${esc(w.name)}</td><td class="n">${w.orders}</td><td class="n">${w.guests}</td><td class="n">${fmt(w.total)}</td><td class="n"><b style="color:var(--g2)">${fmt(w.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Нет данных</p>`}
           ${r.days.length>1&&r.waiter_days.length?`<h2 class="sec">Заработок официантов по дням</h2><div class="scroll"><table><thead><tr><th>День</th><th>Официант</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiter_days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString(I18N.loc(),{weekday:"short",day:"numeric",month:"short"})}</td><td>${esc(d.name)}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n"><b>${fmt(d.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
           ${r.days.length>1?`<h2 class="sec">По дням</h2><div class="scroll"><table><thead><tr><th>День</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Сумма</th></tr></thead><tbody>${r.days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString(I18N.loc(),{weekday:"short",day:"numeric",month:"short"})}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n">${fmt(d.total)}</td></tr>`).join("")}</tbody></table></div>`:""}
@@ -385,7 +389,7 @@ async function loadReport(){
         <div><h2 class="sec">Что продано</h2>${r.items.length?`<div class="scroll"><table><thead><tr><th>Блюдо</th><th class="n">Кол-во</th><th class="n">Сумма</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.name)}<span class="qbar" style="width:${i.qty/imax*100}%"></span></td><td class="n">${i.qty}</td><td class="n">${fmt(i.sum)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Продаж нет</p>`}</div>
       </div>
       <h2 class="sec">Все чеки за период (${r.orders_list.length})</h2>
-      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.parts&&o.parts.debt?"debt":""}">${PAY[o.payment]||""}${o.parts&&o.parts.debt?": "+esc(o.debt_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}<li>Оплата: ${partsTxt(o)}</li></ul><button class="btn sm dan" data-odel="${o.id}">Удалить этот чек</button></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
+      ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.parts&&o.parts.debt?"debt":""}${o.payment==="comp"?" comp":""}">${PAY[o.payment]||""}${o.parts&&o.parts.debt?": "+esc(o.debt_name):""}${o.payment==="comp"?": "+esc(o.comp_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}<li>Оплата: ${partsTxt(o)}</li></ul><button class="btn sm dan" data-odel="${o.id}">Удалить этот чек</button></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
   }catch(e){$("rep").innerHTML=`<p class="empty">${esc(e.message)}</p>`}
 }
 

@@ -145,6 +145,11 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .debtbox .dsum{display:flex;justify-content:space-between;align-items:baseline;color:var(--red);font-weight:800}
 .debtbox .dsum b{font:700 24px Unbounded,sans-serif}
 .debtbox input{background:#fff}
+.quick button.comp{grid-column:1/-1;color:#7a4b00;border-color:var(--gold);background:#fff8e6}
+.compbox{margin-top:12px;padding:12px 14px;border-radius:14px;background:#fff8e6;border:2px solid var(--gold)}
+.compbox .dsum{display:flex;justify-content:space-between;align-items:baseline;color:#7a4b00;font-weight:800}
+.compbox .dsum b{font:700 24px Unbounded,sans-serif}
+.compbox input{background:#fff}
 .paidok{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--lime);color:var(--g2);font-weight:800}
 .pn label{display:block;font-weight:800;font-size:14px;margin:10px 0 4px}
 .pn input{width:100%;font:inherit;font-size:17px;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px}
@@ -338,7 +343,9 @@ $("bClose").onclick=()=>{
   const total=ORDER.total;
   dlg(`<h3>Счёт · ${esc(tableName(ORDER.table_no))}</h3>
     <div class="tot"><div><span>Блюда</span><span>${fmt(ORDER.subtotal)}</span></div>${ORDER.service?`<div><span>Обслуживание</span><span>${fmt(ORDER.service)}</span></div>`:""}<div class="big"><span>К оплате</span><span>${fmt(total)}</span></div></div>
-    <div class="quick"><button data-all="cash">Всё наличными</button><button data-all="card">Всё терминалом</button><button data-all="transfer">Всё переводом</button><button data-all="debt" class="debt">Всё в долг</button></div>
+    <div class="quick"><button data-all="cash">Всё наличными</button><button data-all="card">Всё терминалом</button><button data-all="transfer">Всё переводом</button><button data-all="debt" class="debt">Всё в долг</button>${IS_ADMIN?`<button data-comp class="comp">🎁 Греф (только админ)</button>`:""}</div>
+    <div class="compbox hide" id="compBox"><div class="dsum"><span>Греф — в расходы</span><b>${fmt(ORDER.subtotal)}</b></div><label for="cn">Кому был греф</label><input id="cn" placeholder="Имя"><p class="soft2" style="margin-top:6px">Без обслуживания. В выручку не идёт, официант процент не получает.</p><div class="row2"><button class="btn" id="cBack" type="button">Назад к оплате</button><button class="btn gold" id="cGo" type="button">Закрыть как греф</button></div></div>
+    <div id="payPart">
     <p class="soft2">Оплата частями — впишите, сколько получено каждым способом:</p>
     <div class="parts">
       <label for="pCash">💵 Наличные</label><input id="pCash" type="number" min="0" step="1000" inputmode="numeric" placeholder="0">
@@ -348,7 +355,14 @@ $("bClose").onclick=()=>{
     <div class="debtbox hide" id="dbt"><div class="dsum"><span>Долг</span><b id="dLeft"></b></div>
       <label for="dn">На кого записать долг</label><input id="dn" placeholder="Имя и фамилия"><label for="dp">Телефон</label><input id="dp" type="tel" placeholder="+998 __ ___-__-__"></div>
     <div class="paidok hide" id="pok">✓ Оплачено полностью</div>
-    <div class="row2"><button class="btn" id="cc">Отмена</button><button class="btn gold" id="co">Закрыть счёт</button></div><div class="msg" id="cmsg"></div>`);
+    <div class="row2"><button class="btn" id="cc">Отмена</button><button class="btn gold" id="co">Закрыть счёт</button></div></div><div class="msg" id="cmsg"></div>`);
+  if(IS_ADMIN){
+    document.querySelector("[data-comp]").onclick=()=>{$("compBox").classList.remove("hide");$("payPart").classList.add("hide");document.querySelector(".quick").classList.add("hide");$("cn").focus()};
+    $("cBack").onclick=()=>{$("compBox").classList.add("hide");$("payPart").classList.remove("hide");document.querySelector(".quick").classList.remove("hide")};
+    $("cGo").onclick=async()=>{if(!$("cn").value.trim()){$("cmsg").textContent=T("Укажите, кому был греф");$("cn").focus();return}
+      $("cGo").disabled=true;try{const o=await api(`/api/orders/${ORDER.id}/close`,{method:"POST",body:JSON.stringify({comp:true,comp_name:$("cn").value.trim()})});
+        closeDlg();toast(`${tableName(o.table_no)}: ${T("греф")} · ${fmt(o.total)}`);show("vTables");loadTables()}catch(e){$("cmsg").textContent=e.message;$("cGo").disabled=false}};
+  }
   const v=id=>Math.max(0,parseInt($(id).value)||0);
   function upd(){const paid=v("pCash")+v("pCard")+v("pTr"),left=total-paid;
     $("cmsg").textContent=left<0?T("Сумма оплат больше счёта")+": "+fmt(-left):"";
