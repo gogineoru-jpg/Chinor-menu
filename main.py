@@ -406,7 +406,8 @@ def menu(db: Session = Depends(get_db), me: Me = Depends(current)):
     return JSONResponse({
         "settings": settings,
         "categories": [{"id": c.id, "name": c.name, "note": c.note or "", "sort": c.sort or 0} for c in cats],
-        "items": [item_dict(i) for i in items],
+        "items": [item_dict(i) if me.role == "admin" else {k: v for k, v in item_dict(i).items() if k != "cost"}
+                  for i in items],
     }, headers={"Cache-Control": "no-store"})
 
 
