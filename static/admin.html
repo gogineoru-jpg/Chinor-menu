@@ -77,6 +77,8 @@ details.ord .btn{margin:4px 0 8px}
 .pay.debt{background:#fdecea;color:var(--red)}
 .pay.comp{background:#fff3dd;color:#8a5200}
 .kp.comp b{color:#8a5200}
+.kp.main2{background:#e3f4d9}.kp.main2 b{color:var(--g2)}
+td.pr{color:var(--g2);font-weight:700}td.pr.neg{color:var(--red)}
 .empty{padding:26px 0;color:var(--soft);text-align:center}
 
 /* долги */
@@ -92,7 +94,7 @@ details.ord .btn{margin:4px 0 8px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;padding:16px 0}
 .tools input,.tools select{flex:1 1 180px;width:auto}
 .cat-h{font:700 18px/1.1 Unbounded,sans-serif;margin:22px 0 4px}
-.row{display:grid;grid-template-columns:64px minmax(0,1fr) 150px 110px auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) 170px 150px 110px auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .th{width:64px;height:64px;border-radius:14px;background:var(--card);border:1.5px dashed var(--line);display:grid;place-items:center;overflow:hidden;font-size:12px;color:var(--soft);text-align:center;line-height:1.2}
 .th img{width:100%;height:100%;object-fit:cover}
 button.th{cursor:pointer;padding:0;position:relative}
@@ -108,7 +110,16 @@ button.th.busy{opacity:.5}
 .sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
 .sw input:checked{background:var(--ok)}
 .sw input:checked::after{left:21px}
-@media(max-width:700px){.row{grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"t n e" "t p s"}.row .th{grid-area:t;width:56px;height:56px}.row .nm{grid-area:n}.row .price{grid-area:p}.row .sw{grid-area:s}.row .ed{grid-area:e}}
+.ml{display:none}
+@media(max-width:900px){.row{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"t n n e" "t c p s"}.row .th{grid-area:t;width:56px;height:56px}.row .nm{grid-area:n}.row .pricew{grid-area:p}.row .costw{grid-area:c}.row .sw{grid-area:s}.row .ed{grid-area:e}.ml{display:block;font-size:12px;color:var(--soft);font-weight:700}}
+@media(max-width:600px){.row{grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"t n e" "c c c" "p p s";row-gap:8px}}
+.costw{display:flex;flex-direction:column;gap:2px}
+.costw .price input{background:#fff8e6}
+.costw small,.pricew small{font-size:12px;color:var(--soft);font-weight:700}
+.mg{font-size:12px;font-weight:800;white-space:nowrap}
+.mg.good{color:var(--ok)}.mg.low{color:#b36b00}.mg.bad{color:var(--red)}
+.listhead{display:grid;grid-template-columns:64px minmax(0,1fr) 170px 150px 110px auto;gap:12px;font-size:12px;color:var(--soft);font-weight:800;padding:8px 0 0}
+@media(max-width:900px){.listhead{display:none}}
 .crow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.5fr) 80px auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 @media(max-width:700px){.crow{grid-template-columns:minmax(0,1fr) 80px}.crow .note{grid-column:1/-1}}
 
@@ -304,8 +315,9 @@ button.th.busy{opacity:.5}
     <label for="mDesc">Описание</label><textarea id="mDesc" placeholder="Состав, подача"></textarea>
     <div class="grid2">
       <div><label for="mPrice">Цена, сум</label><input id="mPrice" type="number" min="0" step="500" required></div>
-      <div><label for="mWeight">Вес / объём</label><input id="mWeight" placeholder="400 г"></div>
+      <div><label for="mCost">Себестоимость, сум</label><input id="mCost" type="number" min="0" step="500" placeholder="0"></div>
     </div>
+    <label for="mWeight">Вес / объём</label><input id="mWeight" placeholder="400 г">
     <label>Метки</label>
     <div class="tags">
       <label><input type="checkbox" value="hit">Хит</label><label><input type="checkbox" value="new">Новинка</label>
@@ -379,11 +391,13 @@ async function loadReport(){
         <div class="kp"><small>Гостей</small><b>${r.guests}</b></div>
         <div class="kp"><small>Средний чек</small><b>${num(r.avg)}</b></div>
         <div class="kp debt"><small>Записано в долг</small><b>${num(r.payments.debt)}</b></div>
+        <div class="kp"><small>Себестоимость блюд</small><b>${num(r.cost_paid+r.cost_comp)}</b></div>
+        <div class="kp main2"><small>Прибыль с блюд</small><b>${num(r.profit)}</b></div>
         <div class="kp comp"><small>Греф (расходы)</small><b>${num(r.comp_total)}</b></div>
         <div class="kp"><small>Официантам (${esc(r.waiter_pct)}%)</small><b>${num(r.waiters_earn)}</b></div>
         <div class="kp"><small>Открыто столов сейчас</small><b>${r.open_now}</b></div>
       </div>
-      <p class="soft" style="font-size:14px;margin:8px 0 0">В том числе обслуживание: ${fmt(r.service)}. Отменено заказов: ${r.cancelled}. Всего непогашенных долгов: <b style="color:var(--red)">${fmt(debtLeft)}</b>.</p>
+      <p class="soft" style="font-size:14px;margin:8px 0 0">Блюда: ${fmt(r.food)} − себестоимость ${fmt(r.cost_paid)}${r.cost_comp?` − себестоимость грефа ${fmt(r.cost_comp)}`:""} = прибыль ${fmt(r.profit)}. В том числе обслуживание: ${fmt(r.service)}. Отменено заказов: ${r.cancelled}. Всего непогашенных долгов: <b style="color:var(--red)">${fmt(debtLeft)}</b>.</p>
       <div class="two">
         <div><h2 class="sec">Оплата</h2><div class="bars">${Object.entries(r.payments).map(([k,v])=>`<div class="bar"><span>${PAY[k]}</span><span class="tr"><i style="width:${v/pmax*100}%;${k==="debt"?"background:var(--red)":k==="comp"?"background:var(--sun)":""}"></i></span><b>${fmt(v)}</b></div>`).join("")}</div>
           <h2 class="sec">Расходы: греф</h2>${r.comps.length?`<div class="scroll"><table><thead><tr><th>Дата</th><th>Кому</th><th>Стол</th><th class="n">Сумма</th></tr></thead><tbody>${r.comps.map(c=>`<tr><td>${new Date(c.date).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td><b>${esc(c.name)}</b><br><small class="soft">${esc(c.by)}</small></td><td>${esc(tableName(c.table_no))}</td><td class="n">${fmt(c.amount)}</td></tr>`).join("")}<tr><td colspan="3"><b>Итого греф</b></td><td class="n"><b>${fmt(r.comp_total)}</b></td></tr></tbody></table></div>`:`<p class="soft">Грефа не было</p>`}
@@ -391,7 +405,7 @@ async function loadReport(){
           ${r.days.length>1&&r.waiter_days.length?`<h2 class="sec">Заработок официантов по дням</h2><div class="scroll"><table><thead><tr><th>День</th><th>Официант</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiter_days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString(I18N.loc(),{weekday:"short",day:"numeric",month:"short"})}</td><td>${esc(d.name)}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n"><b>${fmt(d.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
           ${r.days.length>1?`<h2 class="sec">По дням</h2><div class="scroll"><table><thead><tr><th>День</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Сумма</th></tr></thead><tbody>${r.days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString(I18N.loc(),{weekday:"short",day:"numeric",month:"short"})}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n">${fmt(d.total)}</td></tr>`).join("")}</tbody></table></div>`:""}
         </div>
-        <div><h2 class="sec">Что продано</h2>${r.items.length?`<div class="scroll"><table><thead><tr><th>Блюдо</th><th class="n">Кол-во</th><th class="n">Сумма</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.name)}<span class="qbar" style="width:${i.qty/imax*100}%"></span></td><td class="n">${i.qty}</td><td class="n">${fmt(i.sum)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Продаж нет</p>`}</div>
+        <div><h2 class="sec">Что продано</h2>${r.items.length?`<div class="scroll"><table><thead><tr><th>Блюдо</th><th class="n">Кол-во</th><th class="n">Продажа, сум</th><th class="n">Себест., сум</th><th class="n">Прибыль, сум</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.name)}${i.comp_qty?` <small class="soft">(${T("греф")}: ${i.comp_qty})</small>`:""}<span class="qbar" style="width:${i.qty/imax*100}%"></span></td><td class="n">${i.qty}</td><td class="n">${num(i.sum)}</td><td class="n">${i.cost?num(i.cost):"—"}</td><td class="n pr${i.profit<0?" neg":""}">${i.cost?num(i.profit):"—"}</td></tr>`).join("")}</tbody></table></div>${r.no_cost.length?`<p class="soft" style="font-size:13px">${T("Без себестоимости (прибыль завышена)")}: ${r.no_cost.map(esc).join(", ")}</p>`:""}`:`<p class="empty">Продаж нет</p>`}</div>
       </div>
       <h2 class="sec">Все чеки за период (${r.orders_list.length})</h2>
       ${r.orders_list.length?r.orders_list.map(o=>`<details class="ord"><summary><span>${esc(tableName(o.table_no))}</span><span class="soft">${new Date(o.closed_at).toLocaleString(I18N.loc(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span class="soft">👥 ${o.guests} · ${esc(o.waiter_name)}</span><span class="pay ${o.parts&&o.parts.debt?"debt":""}${o.payment==="comp"?" comp":""}">${PAY[o.payment]||""}${o.parts&&o.parts.debt?": "+esc(o.debt_name):""}${o.payment==="comp"?": "+esc(o.comp_name):""}</span><span class="t">${fmt(o.total)}</span></summary><ul>${o.items.map(l=>`<li>${l.qty} × ${esc(l.name)} — ${fmt(l.qty*l.price)}</li>`).join("")}${o.service?`<li>Обслуживание — ${fmt(o.service)}</li>`:""}<li>Оплата: ${partsTxt(o)}</li>${o.waiter_earn?`<li>Официанту (${esc(o.waiter_name)}): ${fmt(o.waiter_earn)}</li>`:""}</ul><button class="btn sm dan" data-odel="${o.id}">Удалить этот чек</button></details>`).join(""):`<p class="empty">Закрытых заказов нет</p>`}`;
@@ -425,6 +439,9 @@ async function reload(){
   const cur=$("fCat").value;$("fCat").innerHTML=`<option value="">Все категории</option>`+opts;$("fCat").value=cur;$("mCat").innerHTML=opts;
   renderItems();renderCats();fillSettings();
 }
+function marginTag(i){if(!i.cost)return `<span class="mg low">${T("себестоимость не указана")}</span>`;
+  const m=i.price?Math.round((i.price-i.cost)/i.price*100):0,cls=m>=50?"good":m>=25?"low":"bad";
+  return `<span class="mg ${cls}">${T("прибыль")} ${fmt(i.price-i.cost)} · ${m}%</span>`}
 function thumb(i){return i.photo_id?`<img src="/img/${Number(i.photo_id)}" alt="" loading="lazy">`:"Нет фото"}
 function renderItems(){
   const q=$("q").value.trim().toLowerCase(),fc=$("fCat").value;let html="";
@@ -435,16 +452,20 @@ function renderItems(){
     html+=`<h2 class="cat-h">${esc(c.name)}</h2>`+(its.length?its.map(i=>`<div class="row">
       <button class="th" data-up="${i.id}" title="Загрузить фото" aria-label="Загрузить фото: ${esc(i.name)}">${thumb(i)}<span class="cam">+</span></button>
       <div class="nm"><b>${esc(i.name)}</b><small>${esc(i.weight)}</small></div>
-      <div class="price"><input type="number" min="0" step="500" value="${Number(i.price)}" data-price="${i.id}" aria-label="Цена ${esc(i.name)}"><span>сум</span></div>
+      <div class="costw"><small class="ml">Себестоимость</small><div class="price"><input type="number" min="0" step="500" value="${Number(i.cost)||""}" placeholder="0" data-cost="${i.id}" aria-label="Себестоимость ${esc(i.name)}"><span>сум</span></div>${marginTag(i)}</div>
+      <div class="pricew"><small class="ml">Цена продажи</small><div class="price"><input type="number" min="0" step="500" value="${Number(i.price)}" data-price="${i.id}" aria-label="Цена ${esc(i.name)}"><span>сум</span></div></div>
       <label class="sw"><input type="checkbox" data-av="${i.id}" ${i.available?"checked":""}>${i.available?"Есть":"Нет"}</label>
       <button class="btn ed" data-edit="${i.id}">Изменить</button></div>`).join(""):`<p class="empty">В этой категории пока нет блюд</p>`);
   }
-  $("list").innerHTML=html||`<p class="empty">Ничего не найдено</p>`;
+  $("list").innerHTML=html?`<div class="listhead"><span></span><span>Блюдо</span><span>Себестоимость</span><span>Цена продажи</span><span>Наличие</span><span></span></div>`+html:`<p class="empty">Ничего не найдено</p>`;
 }
 $("q").oninput=renderItems;$("fCat").onchange=renderItems;
-$("list").addEventListener("change",async e=>{const p=e.target.dataset.price,a=e.target.dataset.av;
+$("list").addEventListener("change",async e=>{const p=e.target.dataset.price,a=e.target.dataset.av,cs=e.target.dataset.cost;
   try{
-    if(p){const v=Math.max(0,parseInt(e.target.value)||0);const it=await api("/api/admin/items/"+p,{method:"PATCH",body:JSON.stringify({price:v})});Object.assign(D.items.find(x=>x.id==p),it);const w=e.target.parentElement;w.classList.add("saved");setTimeout(()=>w.classList.remove("saved"),1500);toast("Цена сохранена: "+fmt(v))}
+    if(cs){const v=Math.max(0,parseInt(e.target.value)||0);const it=await api("/api/admin/items/"+cs,{method:"PATCH",body:JSON.stringify({cost:v})});Object.assign(D.items.find(x=>x.id==cs),it);
+      const box=e.target.closest(".costw");box.querySelector(".mg").outerHTML=marginTag(it);toast(T("Себестоимость сохранена")+": "+fmt(v))}
+    if(p){const v=Math.max(0,parseInt(e.target.value)||0);const it=await api("/api/admin/items/"+p,{method:"PATCH",body:JSON.stringify({price:v})});Object.assign(D.items.find(x=>x.id==p),it);
+      const mgEl=e.target.closest(".row").querySelector(".mg");if(mgEl)mgEl.outerHTML=marginTag(it);const w=e.target.parentElement;w.classList.add("saved");setTimeout(()=>w.classList.remove("saved"),1500);toast("Цена сохранена: "+fmt(v))}
     if(a){const it=await api("/api/admin/items/"+a,{method:"PATCH",body:JSON.stringify({available:e.target.checked})});Object.assign(D.items.find(x=>x.id==a),it);e.target.parentElement.lastChild.textContent=it.available?"Есть":"Нет";toast(it.available?"Блюдо снова доступно":"Отмечено: нет в наличии")}
   }catch(err){toast(err.message)}});
 $("list").addEventListener("click",e=>{const b=e.target.closest("[data-edit]");if(b)openItem(D.items.find(i=>i.id==b.dataset.edit));
@@ -452,7 +473,7 @@ $("list").addEventListener("click",e=>{const b=e.target.closest("[data-edit]");i
 $("quickFile").onchange=async e=>{const f=e.target.files[0],it=D.items.find(i=>i.id==upId);if(!f||!it)return;
   const btn=document.querySelector(`[data-up="${it.id}"]`);if(btn)btn.classList.add("busy");
   try{const blob=await shrink(f);const fd=new FormData();fd.append("file",blob,"photo.jpg");const pid=(await api("/api/admin/photo",{method:"POST",body:fd})).id;
-    await api("/api/admin/items/"+it.id,{method:"PUT",body:JSON.stringify({category_id:it.category_id,name:it.name,description:it.description,weight:it.weight,price:it.price,tags:it.tags,available:it.available,photo_id:pid,sort:it.sort})});
+    await api("/api/admin/items/"+it.id,{method:"PUT",body:JSON.stringify({category_id:it.category_id,name:it.name,description:it.description,weight:it.weight,price:it.price,cost:it.cost||0,tags:it.tags,available:it.available,photo_id:pid,sort:it.sort})});
     await reload();toast("Фото добавлено: "+it.name)}catch(err){toast(err.message);if(btn)btn.classList.remove("busy")}};
 $("addItem").onclick=()=>{if(!D.categories.length){toast("Сначала создайте категорию");return}openItem(null)};
 function showPhoto(){const box=$("mPhoto");
@@ -460,7 +481,7 @@ function showPhoto(){const box=$("mPhoto");
   $("mNoPhoto").classList.toggle("hide",!(newPhoto||photoId))}
 function openItem(i){edit=i;newPhoto=null;photoId=i?i.photo_id:null;
   $("mTitle").textContent=i?"Изменить блюдо":"Новое блюдо";$("mCat").value=i?i.category_id:($("fCat").value||D.categories[0].id);
-  $("mName").value=i?i.name:"";$("mDesc").value=i?i.description:"";$("mPrice").value=i?i.price:"";$("mWeight").value=i?i.weight:"";
+  $("mName").value=i?i.name:"";$("mDesc").value=i?i.description:"";$("mPrice").value=i?i.price:"";$("mCost").value=i&&i.cost?i.cost:"";$("mWeight").value=i?i.weight:"";
   $("mSort").value=i?i.sort:0;$("mAvail").checked=i?i.available:true;
   document.querySelectorAll(".tags input").forEach(c=>c.checked=!!i&&i.tags.includes(c.value));
   $("mDel").classList.toggle("hide",!i);$("mMsg").textContent="";$("mFile").value="";showPhoto();$("modal").classList.add("show");setTimeout(()=>$("mName").focus(),50)}
@@ -472,7 +493,7 @@ $("mFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{newPhot
 $("mNoPhoto").onclick=()=>{newPhoto=null;photoId=null;$("mFile").value="";showPhoto()};
 $("itemForm").onsubmit=async e=>{e.preventDefault();$("mSave").disabled=true;$("mMsg").textContent="";
   try{if(newPhoto){const fd=new FormData();fd.append("file",newPhoto,"photo.jpg");photoId=(await api("/api/admin/photo",{method:"POST",body:fd})).id;newPhoto=null}
-    const body={category_id:+$("mCat").value,name:$("mName").value.trim(),description:$("mDesc").value.trim(),weight:$("mWeight").value.trim(),price:Math.max(0,parseInt($("mPrice").value)||0),sort:parseInt($("mSort").value)||0,available:$("mAvail").checked,photo_id:photoId,tags:[...document.querySelectorAll(".tags input:checked")].map(c=>c.value)};
+    const body={category_id:+$("mCat").value,name:$("mName").value.trim(),description:$("mDesc").value.trim(),weight:$("mWeight").value.trim(),price:Math.max(0,parseInt($("mPrice").value)||0),cost:Math.max(0,parseInt($("mCost").value)||0),sort:parseInt($("mSort").value)||0,available:$("mAvail").checked,photo_id:photoId,tags:[...document.querySelectorAll(".tags input:checked")].map(c=>c.value)};
     await api(edit?"/api/admin/items/"+edit.id:"/api/admin/items",{method:edit?"PUT":"POST",body:JSON.stringify(body)});closeM();await reload();toast("Сохранено")}
   catch(err){$("mMsg").textContent=err.message}finally{$("mSave").disabled=false}};
 $("mDel").onclick=async()=>{if(!edit||!ask(`Удалить «${edit.name}»? Это нельзя отменить.`))return;

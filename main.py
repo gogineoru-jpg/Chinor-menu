@@ -67,6 +67,7 @@ class Item(Base):
     description = Column(Text, default="")
     weight = Column(String(50), default="")
     price = Column(Integer, default=0)
+    cost = Column(Integer, default=0)  # себестоимость
     tags = Column(String(100), default="")
     available = Column(Boolean, default=True)
     photo_id = Column(Integer, nullable=True)
@@ -133,6 +134,7 @@ class OrderItem(Base):
     item_id = Column(Integer, nullable=True)
     name = Column(String(150), nullable=False)
     price = Column(Integer, default=0)
+    cost = Column(Integer, default=0)  # себестоимость на момент заказа
     qty = Column(Integer, default=1)
     comment = Column(String(200), default="")
 
@@ -213,8 +215,12 @@ SAMPLE = [
 
 def migrate():
     """Добавляет новые колонки в уже существующие таблицы."""
-    cols = {c["name"] for c in inspect(engine).get_columns("orders")}
+    ins = inspect(engine)
+    cols = {c["name"] for c in ins.get_columns("orders")}
     with engine.begin() as con:
+        for tbl in ("menu_items", "order_items"):
+            if "cost" not in {c["name"] for c in ins.get_columns(tbl)}:
+                con.execute(text(f"ALTER TABLE {tbl} ADD COLUMN cost INTEGER DEFAULT 0"))
         for col in ("waiter_earn", "pay_cash", "pay_card", "pay_transfer", "pay_debt", "pay_comp"):
             if col not in cols:
                 con.execute(text(f"ALTER TABLE orders ADD COLUMN {col} INTEGER DEFAULT 0"))
@@ -387,7 +393,7 @@ def me_info(me: Me = Depends(current)):
 # ---------- меню ----------
 def item_dict(i: Item):
     return {"id": i.id, "category_id": i.category_id, "name": i.name, "description": i.description or "",
-            "weight": i.weight or "", "price": i.price or 0,
+            "weight": i.weight or "", "price": i.price or 0, "cost": i.cost or 0,
             "tags": [t for t in (i.tags or "").split(",") if t],
             "available": bool(i.available), "photo_id": i.photo_id, "sort": i.sort or 0}
 
@@ -470,6 +476,7 @@ class ItemIn(BaseModel):
     description: str = ""
     weight: str = ""
     price: int = Field(ge=0)
+    cost: int = Field(default=0, ge=0)
     tags: list[str] = []
     available: bool = True
     photo_id: int | None = None
@@ -509,6 +516,7 @@ def edit_item(iid: int, data: ItemIn, db: Session = Depends(get_db)):
 
 class PatchIn(BaseModel):
     price: int | None = Field(default=None, ge=0)
+    cost: int | None = Field(default=None, ge=0)
     available: bool | None = None
 
 
@@ -519,6 +527,8 @@ def patch_item(iid: int, data: PatchIn, db: Session = Depends(get_db)):
         raise HTTPException(404)
     if data.price is not None:
         i.price = data.price
+    if data.cost is not None:
+        i.cost = data.cost
     if data.available is not None:
         i.available = data.available
     db.commit()
@@ -738,7 +748,7 @@ def send_to_kitchen(oid: int, data: SendIn, db: Session = Depends(get_db), me: M
         if not it:
             raise HTTPException(400, "Блюдо не найдено")
         db.add(OrderItem(order_id=o.id, ticket_id=t.id, item_id=it.id, name=it.name, price=it.price,
-                         qty=ln.qty, comment=ln.comment[:200]))
+                         cost=it.cost or 0, qty=ln.qty, comment=ln.comment[:200]))
     db.commit()
     return order_dict(db, o)
 
@@ -942,6 +952,8 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
                                                              Order.closed_at >= start, Order.closed_at < end))
     pay = {"cash": 0, "card": 0, "transfer": 0, "debt": 0, "comp": 0}
     comps = []
+    cost_paid = cost_comp = 0
+    no_cost = set()
     waiters, items, days, wdays = {}, {}, {}, {}
     off = TZ.utcoffset(None)
     for o in closed:
@@ -951,9 +963,11 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
             comps.append({"id": o.id, "date": iso(o.closed_at), "name": o.comp_name, "amount": o.pay_comp or o.total,
                           "table_no": o.table_no, "by": o.closed_by, "waiter_name": o.waiter_name})
             for ln in order_items(db, o.id):
-                it = items.setdefault(ln.name, {"name": ln.name, "qty": 0, "sum": 0})
+                it = items.setdefault(ln.name, {"name": ln.name, "qty": 0, "sum": 0, "cost": 0, "comp_qty": 0})
                 it["qty"] += ln.qty
-                it["sum"] += ln.qty * ln.price
+                it["comp_qty"] += ln.qty
+                it["cost"] += ln.qty * (ln.cost or 0)
+                cost_comp += ln.qty * (ln.cost or 0)
             continue
         w = waiters.setdefault(o.waiter_name or "—", {"name": o.waiter_name or "—", "orders": 0, "guests": 0, "total": 0, "earn": 0})
         w["orders"] += 1
@@ -972,9 +986,13 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
         dd["total"] += o.total
         for ln in order_items(db, o.id):
             k = ln.name
-            it = items.setdefault(k, {"name": k, "qty": 0, "sum": 0})
+            it = items.setdefault(k, {"name": k, "qty": 0, "sum": 0, "cost": 0, "comp_qty": 0})
             it["qty"] += ln.qty
             it["sum"] += ln.qty * ln.price
+            it["cost"] += ln.qty * (ln.cost or 0)
+            cost_paid += ln.qty * (ln.cost or 0)
+            if not ln.cost:
+                no_cost.add(ln.name)
     paid_orders = [o for o in closed if o.payment != "comp"]
     total = sum(o.total for o in paid_orders)
     open_now = db.scalar(select(func.count(Order.id)).where(Order.status == "open"))
@@ -985,8 +1003,12 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
         "total": total, "service": sum(o.service for o in paid_orders),
         "avg": round(total / len(paid_orders)) if paid_orders else 0,
         "comps": comps, "comp_total": sum(c["amount"] for c in comps),
+        "food": sum(o.subtotal for o in paid_orders),
+        "cost_paid": cost_paid, "cost_comp": cost_comp,
+        "profit": sum(o.subtotal for o in paid_orders) - cost_paid - cost_comp,
+        "no_cost": sorted(no_cost),
         "payments": pay,
-        "items": sorted(items.values(), key=lambda x: (-x["qty"], x["name"])),
+        "items": sorted(({**v, "profit": v["sum"] - v["cost"]} for v in items.values()), key=lambda x: (-x["qty"], x["name"])),
         "waiters": sorted(waiters.values(), key=lambda x: -x["total"]),
         "days": sorted(days.values(), key=lambda x: x["day"]),
         "waiter_days": sorted(wdays.values(), key=lambda x: (x["day"], x["name"]), reverse=True),
