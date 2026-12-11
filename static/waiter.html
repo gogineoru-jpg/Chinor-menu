@@ -270,7 +270,10 @@ function unlockAudio(){try{actx=actx||new (window.AudioContext||window.webkitAud
   const b=actx.createBuffer(1,1,22050),s=actx.createBufferSource();s.buffer=b;s.connect(actx.destination);s.start(0)}catch(e){}}
 ["touchend","click","keydown"].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
 function beep(){window.LoudSound&&LoudSound.play("ready")}
-function sayReady(tables){if(!("speechSynthesis" in window))return;setTimeout(()=>{try{
+function sayReady(tables){
+  if(window.ChinorNative){setTimeout(()=>{try{const uz=I18N.lang==="uz"&&ChinorNative.hasLang("uz");
+    ChinorNative.speak(tables.map(t=>uz?T(tableName(t)):tableName(t)).join(", ")+(uz?". Buyurtma tayyor":". Заказ готов"),uz?"uz":"ru")}catch(e){}},3400);return}
+  if(!("speechSynthesis" in window))return;setTimeout(()=>{try{
   const uzv=I18N.lang==="uz"&&speechSynthesis.getVoices().some(v=>/^uz/i.test(v.lang));
   const txt=tables.map(t=>uzv?T(tableName(t)):tableName(t)).join(", ")+(uzv?". Buyurtma tayyor":". Заказ готов");
   const u=new SpeechSynthesisUtterance(txt);u.lang=uzv?"uz-UZ":"ru-RU";u.volume=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}},3400)}

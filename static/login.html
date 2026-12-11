@@ -23,6 +23,7 @@ input{width:100%;font:inherit;font-size:17px;height:50px;border:1.5px solid #e2e
 input:focus{outline:3px solid #f5a623;outline-offset:1px}
 button{width:100%;height:52px;margin-top:18px;border:0;border-radius:14px;background:#3a8a1c;color:#fff;font:800 17px Manrope,sans-serif;cursor:pointer}
 button:disabled{opacity:.6}
+.apk{display:block;text-align:center;margin-top:14px;padding:12px;border-radius:12px;background:#f2f8ea;color:#24600f;font-weight:800;text-decoration:none}
 .msg{min-height:22px;color:#c8322b;font-weight:700;margin-top:10px}
 </style>
 </head>
@@ -39,11 +40,13 @@ button:disabled{opacity:.6}
     <input id="pw" type="password" autocomplete="current-password" required>
     <button id="go">Войти</button>
     <div class="msg" id="msg"></div>
+    <a class="apk" id="apk" href="/static/app/chinor.apk" download>📱 Скачать приложение для Android</a>
   </form>
 </div>
 <script>
 {
 document.getElementById("lsw").innerHTML=I18N.switcher();
+if(/ChinorApp|iPhone|iPad/.test(navigator.userAgent))document.getElementById("apk").style.display="none";
 const home={admin:"/admin",waiter:"/waiter",kitchen:"/kitchen"};
 const t=localStorage.getItem("chinorToken"),r=localStorage.getItem("chinorRole");
 if(t&&home[r]){fetch("/api/me",{headers:{Authorization:"Bearer "+t}}).then(x=>{if(x.ok)location.replace(home[r])}).catch(()=>{})}
