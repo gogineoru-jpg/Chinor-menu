@@ -212,7 +212,8 @@ button.th.busy{opacity:.5}
       <label for="s_name">Название кафе</label><input id="s_name" name="name">
       <div class="grid2">
         <div><label for="s_tables">Количество столов</label><input id="s_tables" name="tables" type="number" min="1" max="200"></div>
-        <div><label for="s_service">Обслуживание, %</label><input id="s_service" name="service" type="number" min="0" max="50" step="0.5"></div>
+        <div><label for="s_service">Обслуживание в счёте, %</label><input id="s_service" name="service" type="number" min="0" max="50" step="0.5"></div>
+        <div><label for="s_wpct">Заработок официанта, % от суммы блюд</label><input id="s_wpct" name="waiter_pct" type="number" min="0" max="50" step="0.5"></div>
       </div>
       <label for="s_address">Адрес</label><input id="s_address" name="address">
       <label for="s_phone">Телефон</label><input id="s_phone" name="phone">
@@ -308,12 +309,14 @@ async function loadReport(){
         <div class="kp"><small>Гостей</small><b>${r.guests}</b></div>
         <div class="kp"><small>Средний чек</small><b>${num(r.avg)}</b></div>
         <div class="kp debt"><small>Записано в долг</small><b>${num(r.payments.debt)}</b></div>
+        <div class="kp"><small>Официантам (${esc(r.waiter_pct)}%)</small><b>${num(r.waiters_earn)}</b></div>
         <div class="kp"><small>Открыто столов сейчас</small><b>${r.open_now}</b></div>
       </div>
       <p class="soft" style="font-size:14px;margin:8px 0 0">В том числе обслуживание: ${fmt(r.service)}. Отменено заказов: ${r.cancelled}. Всего непогашенных долгов: <b style="color:var(--red)">${fmt(debtLeft)}</b>.</p>
       <div class="two">
         <div><h2 class="sec">Оплата</h2><div class="bars">${Object.entries(r.payments).map(([k,v])=>`<div class="bar"><span>${PAY[k]}</span><span class="tr"><i style="width:${v/pmax*100}%;${k==="debt"?"background:var(--red)":""}"></i></span><b>${fmt(v)}</b></div>`).join("")}</div>
-          <h2 class="sec">Официанты</h2>${r.waiters.length?`<div class="scroll"><table><thead><tr><th>Имя</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Сумма</th></tr></thead><tbody>${r.waiters.map(w=>`<tr><td>${esc(w.name)}</td><td class="n">${w.orders}</td><td class="n">${w.guests}</td><td class="n">${fmt(w.total)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Нет данных</p>`}
+          <h2 class="sec">Официанты: заработок ${esc(r.waiter_pct)}%</h2>${r.waiters.length?`<div class="scroll"><table><thead><tr><th>Имя</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Выручка</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiters.map(w=>`<tr><td>${esc(w.name)}</td><td class="n">${w.orders}</td><td class="n">${w.guests}</td><td class="n">${fmt(w.total)}</td><td class="n"><b style="color:var(--g2)">${fmt(w.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Нет данных</p>`}
+          ${r.days.length>1&&r.waiter_days.length?`<h2 class="sec">Заработок официантов по дням</h2><div class="scroll"><table><thead><tr><th>День</th><th>Официант</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Заработал</th></tr></thead><tbody>${r.waiter_days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString("ru-RU",{weekday:"short",day:"numeric",month:"short"})}</td><td>${esc(d.name)}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n"><b>${fmt(d.earn)}</b></td></tr>`).join("")}</tbody></table></div>`:""}
           ${r.days.length>1?`<h2 class="sec">По дням</h2><div class="scroll"><table><thead><tr><th>День</th><th class="n">Заказы</th><th class="n">Гости</th><th class="n">Сумма</th></tr></thead><tbody>${r.days.map(d=>`<tr><td>${new Date(d.day).toLocaleDateString("ru-RU",{weekday:"short",day:"numeric",month:"short"})}</td><td class="n">${d.orders}</td><td class="n">${d.guests}</td><td class="n">${fmt(d.total)}</td></tr>`).join("")}</tbody></table></div>`:""}
         </div>
         <div><h2 class="sec">Что продано</h2>${r.items.length?`<div class="scroll"><table><thead><tr><th>Блюдо</th><th class="n">Кол-во</th><th class="n">Сумма</th></tr></thead><tbody>${r.items.map(i=>`<tr><td>${esc(i.name)}<span class="qbar" style="width:${i.qty/imax*100}%"></span></td><td class="n">${i.qty}</td><td class="n">${fmt(i.sum)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Продаж нет</p>`}</div>

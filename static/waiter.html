@@ -28,6 +28,13 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .btn.gold{background:var(--gold);border-color:var(--gold);color:#2a1a00}
 .btn.dan{color:var(--red);border-color:var(--red);background:#fff}
 .btn:disabled{opacity:.5}
+/* мой день */
+.mine{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.mine div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.mine div.earn{background:var(--g);border-color:var(--g);color:#fff}
+.mine small{display:block;font-size:12px;opacity:.8;font-weight:700}
+.mine b{font:700 18px/1.2 Unbounded,sans-serif;white-space:nowrap}
+.mine:empty{display:none}
 /* столы */
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin:-4px 0 12px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-1px}
@@ -109,6 +116,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .debt b{font-size:17px}
 .debt .l{font-weight:800;color:var(--red);white-space:nowrap;text-align:right}
 .debt small{color:var(--soft);grid-column:1/-1}
+@media(max-width:420px){.mine{grid-template-columns:1fr 1fr}.mine .earn{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -122,6 +130,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 
 <!-- столы -->
 <main class="wrap" id="vTables">
+  <div class="mine" id="mine"></div>
   <h2>Столы</h2>
   <div class="legend"><span><i style="background:#fff;border:2px dashed #c9d9b8"></i>Свободен</span><span><i style="background:var(--lime);border:2px solid var(--g)"></i>Занят</span><span><i style="background:var(--gold)"></i>Готовится</span><span><i style="background:var(--g)"></i>Готово</span></div>
   <div class="tables" id="tables"><p class="empty">Загрузка…</p></div>
@@ -198,7 +207,10 @@ function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioConte
 document.addEventListener("click",()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}},{once:true});
 
 /* столы */
+async function loadMine(){try{const m=await api("/api/my/today");
+  $("mine").innerHTML=`<div class="earn"><small>Мой заработок сегодня (${esc(m.pct)}%)</small><b>${fmt(m.earn)}</b></div><div><small>Закрыто столов</small><b>${m.orders}</b></div><div><small>Гостей</small><b>${m.guests}</b></div>`}catch(e){}}
 async function loadTables(){
+  loadMine();
   try{
     TABLES=await api("/api/tables");
     const me=localStorage.getItem("chinorName");

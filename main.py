@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import (create_engine, Column, Integer, String, Text, Boolean, DateTime,
-                        LargeBinary, ForeignKey, select, delete, func)
+                        LargeBinary, ForeignKey, select, delete, func, inspect, text)
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 # ---------- настройки ----------
@@ -112,6 +112,7 @@ class Order(Base):
     subtotal = Column(Integer, default=0)
     service = Column(Integer, default=0)
     total = Column(Integer, default=0)
+    waiter_earn = Column(Integer, default=0)
     debt_name = Column(String(150), default="")
     debt_phone = Column(String(50), default="")
     debt_paid = Column(Integer, default=0)
@@ -150,6 +151,7 @@ DEFAULT_SETTINGS = {
     "hours": "",
     "service": "10",
     "tables": "15",
+    "waiter_pct": "10",
     "footer": "",
 }
 
@@ -179,8 +181,17 @@ SAMPLE = [
 ]
 
 
+def migrate():
+    """Добавляет новые колонки в уже существующие таблицы."""
+    cols = {c["name"] for c in inspect(engine).get_columns("orders")}
+    with engine.begin() as con:
+        if "waiter_earn" not in cols:
+            con.execute(text("ALTER TABLE orders ADD COLUMN waiter_earn INTEGER DEFAULT 0"))
+
+
 def init_db():
     Base.metadata.create_all(engine)
+    migrate()
     with SessionLocal() as db:
         for k, v in DEFAULT_SETTINGS.items():
             if db.get(Setting, k) is None:
@@ -561,7 +572,7 @@ def order_dict(db, o: Order, full=True):
          "status": o.status, "note": o.note or "", "created_at": iso(o.created_at), "closed_at": iso(o.closed_at),
          "payment": o.payment, "subtotal": sub, "service": svc, "total": tot,
          "debt_name": o.debt_name, "debt_phone": o.debt_phone, "debt_paid": o.debt_paid or 0,
-         "closed_by": o.closed_by}
+         "closed_by": o.closed_by, "waiter_earn": o.waiter_earn or 0}
     if full:
         d["items"] = [{"id": i.id, "item_id": i.item_id, "name": i.name, "price": i.price, "qty": i.qty,
                        "comment": i.comment, "ticket_id": i.ticket_id} for i in order_items(db, o.id)]
@@ -693,6 +704,7 @@ def close_order(oid: int, data: CloseIn, db: Session = Depends(get_db), me: Me =
     if data.payment == "debt" and not data.debt_name.strip():
         raise HTTPException(400, "Укажите, на кого записать долг")
     o.subtotal, o.service, o.total = calc(db, o)
+    o.waiter_earn = round(o.subtotal * float(setting(db, "waiter_pct", "10") or 0) / 100)
     o.payment = data.payment
     o.status = "closed"
     o.closed_at = now()
@@ -724,6 +736,17 @@ def list_orders(day: str = "", db: Session = Depends(get_db), me: Me = Depends(s
     start, end = day_range(day or local_today(), day or local_today())
     q = select(Order).where(Order.created_at >= start, Order.created_at < end).order_by(Order.id.desc())
     return [order_dict(db, o, full=True) for o in db.scalars(q)]
+
+
+@app.get("/api/my/today")
+def my_today(db: Session = Depends(get_db), me: Me = Depends(staff)):
+    start, end = day_range(local_today(), local_today())
+    q = select(Order).where(Order.status == "closed", Order.closed_at >= start, Order.closed_at < end)
+    if me.role == "waiter":
+        q = q.where(Order.waiter_id == me.id)
+    os_ = db.scalars(q).all()
+    return {"orders": len(os_), "guests": sum(o.guests or 0 for o in os_), "total": sum(o.total for o in os_),
+            "earn": sum(o.waiter_earn or 0 for o in os_), "pct": setting(db, "waiter_pct", "10")}
 
 
 # ---------- кухня ----------
@@ -786,15 +809,21 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
     cancelled = db.scalar(select(func.count(Order.id)).where(Order.status == "cancelled",
                                                              Order.closed_at >= start, Order.closed_at < end))
     pay = {"cash": 0, "card": 0, "transfer": 0, "debt": 0}
-    waiters, items, days = {}, {}, {}
+    waiters, items, days, wdays = {}, {}, {}, {}
     off = TZ.utcoffset(None)
     for o in closed:
         pay[o.payment] = pay.get(o.payment, 0) + o.total
-        w = waiters.setdefault(o.waiter_name or "—", {"name": o.waiter_name or "—", "orders": 0, "guests": 0, "total": 0})
+        w = waiters.setdefault(o.waiter_name or "—", {"name": o.waiter_name or "—", "orders": 0, "guests": 0, "total": 0, "earn": 0})
         w["orders"] += 1
         w["guests"] += o.guests or 0
         w["total"] += o.total
+        w["earn"] += o.waiter_earn or 0
         dk = (o.closed_at + off).strftime("%Y-%m-%d")
+        wd = wdays.setdefault((dk, o.waiter_name or "—"), {"day": dk, "name": o.waiter_name or "—", "orders": 0, "guests": 0, "total": 0, "earn": 0})
+        wd["orders"] += 1
+        wd["guests"] += o.guests or 0
+        wd["total"] += o.total
+        wd["earn"] += o.waiter_earn or 0
         dd = days.setdefault(dk, {"day": dk, "orders": 0, "guests": 0, "total": 0})
         dd["orders"] += 1
         dd["guests"] += o.guests or 0
@@ -816,6 +845,9 @@ def report(date_from: str = "", date_to: str = "", db: Session = Depends(get_db)
         "items": sorted(items.values(), key=lambda x: (-x["qty"], x["name"])),
         "waiters": sorted(waiters.values(), key=lambda x: -x["total"]),
         "days": sorted(days.values(), key=lambda x: x["day"]),
+        "waiter_days": sorted(wdays.values(), key=lambda x: (x["day"], x["name"]), reverse=True),
+        "waiters_earn": sum(o.waiter_earn or 0 for o in closed),
+        "waiter_pct": setting(db, "waiter_pct", "10"),
         "orders_list": [order_dict(db, o, full=True) for o in sorted(closed, key=lambda x: x.closed_at, reverse=True)],
     }
 
