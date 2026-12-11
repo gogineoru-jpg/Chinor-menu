@@ -46,6 +46,7 @@
     "Кому": "Kimga",
     "Греф": "Gref",
     "греф": "gref",
+    "Официанту": "Ofitsiantga",
     "Вход для сотрудников": "Xodimlar uchun kirish",
     "Официанты, кухня и администратор": "Ofitsiantlar, oshxona va administrator",
     "Логин (латиницей)": "Login (lotin harflarida)",

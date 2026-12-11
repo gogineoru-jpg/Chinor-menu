@@ -255,6 +255,10 @@ def init_db():
                 db.add(Setting(key=k, value=v))
         db.commit()
         load_menu(db)
+        if db.get(Setting, "fix_admin_earn") is None:
+            db.execute(text("UPDATE orders SET waiter_earn = 0 WHERE waiter_id = 0 OR waiter_id IS NULL"))
+            db.add(Setting(key="fix_admin_earn", value="1"))
+            db.commit()
 
 
 app = FastAPI(title="Chinor")
@@ -795,7 +799,8 @@ def close_order(oid: int, data: CloseIn, db: Session = Depends(get_db), me: Me =
     if debt > 0 and not data.debt_name.strip():
         raise HTTPException(400, "Укажите, на кого записать долг")
     o.subtotal, o.service, o.total = sub, svc, tot
-    o.waiter_earn = round(sub * float(setting(db, "waiter_pct", "10") or 0) / 100)
+    # админ — не официант: за столы, которые открыл админ, процент не начисляется
+    o.waiter_earn = 0 if not o.waiter_id else round(sub * float(setting(db, "waiter_pct", "10") or 0) / 100)
     o.pay_cash, o.pay_card, o.pay_transfer, o.pay_debt = data.cash, data.card, data.transfer, debt
     used = [k for k, v in (("cash", data.cash), ("card", data.card), ("transfer", data.transfer), ("debt", debt)) if v > 0]
     o.payment = used[0] if len(used) == 1 else "mixed"
