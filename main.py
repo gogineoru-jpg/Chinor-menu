@@ -213,6 +213,30 @@ def migrate():
             con.execute(text("ALTER TABLE orders ADD COLUMN waiter_earn INTEGER DEFAULT 0"))
 
 
+def load_menu(db):
+    """Один раз заменяет всё меню на меню из menu_data.py (по MENU_VERSION)."""
+    from menu_data import MENU_VERSION, MENU
+    cur = db.get(Setting, "menu_version")
+    if cur and cur.value == MENU_VERSION:
+        return
+    photo_ids = [i.photo_id for i in db.scalars(select(Item)) if i.photo_id]
+    db.execute(delete(Item))
+    db.execute(delete(Category))
+    if photo_ids:
+        db.execute(delete(Photo).where(Photo.id.in_(photo_ids)))
+    for ci, (cname, note, items) in enumerate(MENU):
+        c = Category(name=cname, note=note, sort=ci)
+        db.add(c)
+        db.flush()
+        for ii, (n, p) in enumerate(items):
+            db.add(Item(category_id=c.id, name=n, price=p, sort=ii))
+    if cur:
+        cur.value = MENU_VERSION
+    else:
+        db.add(Setting(key="menu_version", value=MENU_VERSION))
+    db.commit()
+
+
 def init_db():
     Base.metadata.create_all(engine)
     migrate()
@@ -220,14 +244,8 @@ def init_db():
         for k, v in DEFAULT_SETTINGS.items():
             if db.get(Setting, k) is None:
                 db.add(Setting(key=k, value=v))
-        if db.scalar(select(func.count(Category.id))) == 0:
-            for ci, (cname, note, items) in enumerate(SAMPLE):
-                c = Category(name=cname, note=note, sort=ci)
-                db.add(c)
-                db.flush()
-                for ii, (n, d, w, p, t) in enumerate(items):
-                    db.add(Item(category_id=c.id, name=n, description=d, weight=w, price=p, tags=t, sort=ii))
         db.commit()
+        load_menu(db)
 
 
 app = FastAPI(title="Chinor")
