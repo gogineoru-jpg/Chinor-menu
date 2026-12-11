@@ -627,7 +627,7 @@ def debt_amount(o: Order):
 
 def order_dict(db, o: Order, full=True):
     sub, svc, tot = calc(db, o) if o.status == "open" else (o.subtotal, o.service, o.total)
-    d = {"id": o.id, "table_no": o.table_no, "guests": o.guests, "waiter_name": o.waiter_name,
+    d = {"id": o.id, "table_no": o.table_no, "guests": o.guests, "waiter_name": o.waiter_name, "waiter_id": o.waiter_id,
          "status": o.status, "note": o.note or "", "created_at": iso(o.created_at), "closed_at": iso(o.closed_at),
          "payment": o.payment, "subtotal": sub, "service": svc, "total": tot,
          "debt_name": o.debt_name, "debt_phone": o.debt_phone, "debt_paid": o.debt_paid or 0,
@@ -762,6 +762,8 @@ def close_order(oid: int, data: CloseIn, db: Session = Depends(get_db), me: Me =
     o = db.get(Order, oid)
     if not o or o.status != "open":
         raise HTTPException(400, "Заказ уже закрыт")
+    if me.role != "admin" and o.waiter_id != me.id:
+        raise HTTPException(403, "Закрыть счёт может только официант этого стола или админ")
     if not order_items(db, o.id):
         raise HTTPException(400, "В заказе нет блюд — его можно только отменить")
     sub, svc, tot = calc(db, o)
@@ -794,6 +796,8 @@ def cancel_order(oid: int, db: Session = Depends(get_db), me: Me = Depends(staff
         raise HTTPException(400, "Заказ уже закрыт")
     if order_items(db, o.id) and me.role != "admin":
         raise HTTPException(403, "Заказ с блюдами может отменить только админ")
+    if me.role != "admin" and o.waiter_id != me.id:
+        raise HTTPException(403, "Это стол другого официанта")
     o.status, o.closed_at, o.closed_by = "cancelled", now(), me.name
     for t in db.scalars(select(Ticket).where(Ticket.order_id == o.id, Ticket.status == "new")):
         t.status = "cancelled"

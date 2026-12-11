@@ -97,6 +97,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .acts .full{grid-column:1/-1}
 .empty{color:var(--soft);text-align:center;padding:22px 0}
+.warn{background:#fff3dd;color:#8a5200;border-radius:12px;padding:10px 14px;font-weight:700;margin:0 0 12px}
 /* меню */
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
 .sh-top{background:#fff;border-bottom:1px solid var(--line);padding:10px 14px}
@@ -188,6 +189,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
   </div>
   <div class="box" id="oItems"></div>
   <div class="box"><div class="tot" id="oTot"></div></div>
+  <p class="warn hide" id="notMine"></p>
   <div class="acts">
     <button class="btn pri full" id="bAdd">+ Добавить блюда</button>
     <button class="btn gold full" id="bClose">Закрыть счёт</button>
@@ -231,6 +233,7 @@ const tm=s=>s?new Date(s).toLocaleTimeString(I18N.loc(),{hour:"2-digit",minute:"
 const token=localStorage.getItem("chinorToken"),role=localStorage.getItem("chinorRole");
 if(!token||!["waiter","admin"].includes(role))location.replace("/");
 const IS_ADMIN=role==="admin";
+let MY_ID=null;fetch("/api/me",{headers:{Authorization:"Bearer "+token}}).then(r=>r.json()).then(m=>{MY_ID=m.id;if(ORDER&&!document.getElementById("vOrder").classList.contains("hide"))renderOrder()}).catch(()=>{});
 $("lsw").innerHTML=I18N.switcher();
 $("who").textContent=localStorage.getItem("chinorName")||"Официант";
 let MENU={categories:[],items:[],settings:{}},TABLES={count:0,open:{}},ORDER=null,cart={},mcat="",readySeen={};
@@ -308,9 +311,11 @@ function renderOrder(){
   }
   const pct=parseFloat(MENU.settings.service||0);
   $("oTot").innerHTML=`<div><span>Блюда</span><span>${fmt(o.subtotal)}</span></div>${o.service?`<div><span>Обслуживание ${pct}%</span><span>${fmt(o.service)}</span></div>`:""}<div class="big"><span>Итого</span><span>${fmt(o.total)}</span></div>`;
-  $("bClose").disabled=!o.items.length;
+  const mine=IS_ADMIN||o.waiter_id===MY_ID;
+  $("bClose").disabled=!o.items.length||!mine;
+  $("notMine").classList.toggle("hide",mine);$("notMine").textContent=T("Это стол официанта")+" "+o.waiter_name+". "+T("Закрыть счёт может только он или админ.");
   // официант может только освободить пустой стол; удалять блюда и заказы с блюдами — только админ
-  $("bCancel").classList.toggle("hide",!!o.items.length&&!IS_ADMIN);
+  $("bCancel").classList.toggle("hide",(!!o.items.length&&!IS_ADMIN)||!mine);
   $("bCancel").textContent=T(o.items.length?"Отменить заказ (админ)":"Освободить стол");
   $("bMove").style.gridColumn=$("bCancel").classList.contains("hide")?"1/-1":"";
 }
