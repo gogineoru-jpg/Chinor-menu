@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#3a8a1c">
 <link rel="manifest" href="/manifest.json">
 <script src="/static/i18n.js?v=1"></script>
+<script src="/static/festive.js?v=1" defer></script>
 <title>Chinor — официант</title>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -363,6 +364,7 @@ async function loadTables(){
       const info=o?`<span class="m">👥${o.guests} · ${Math.round(o.total/1000)}к</span>`:`<span class="s">${t.seats} мест</span>`;
       return `<button class="${cls}" data-t="${t.no}" aria-label="${esc(t.name)}${o?", занят":", свободен"}" style="left:${P(t.x,F.w)};top:${P(t.y,F.h)};width:${P(t.w,F.w)};height:${P(t.h,F.h)}">${badges}<span class="n">${esc(room?t.name.replace("-кабинка",""):t.short)}</span>${room?`<span class="tbl"></span>`:""}${info}${o?`<span class="s">${esc(o.waiter_name)}</span>`:""}${rv?`<span class="rs">🕒 ${rv.time_from}</span>`:""}</button>`;
     }).join("");
+    if(window.NEWYEAR)h+=`<span class="ny-tree" style="left:${P(64,F.w)};top:${P(76,F.h)}">🎄</span><span class="ny-tree" style="left:${P(14,F.w)};top:${P(91,F.h)};font-size:clamp(18px,5vw,28px)">🎁</span>`;
     $("tables").innerHTML=h;
     const tk=Object.entries(TABLES.open).filter(([n])=>+n>900).sort((a,b)=>a[0]-b[0]);
     $("takeList").innerHTML=tk.map(([n,o])=>`<button class="tk2${o.ready&&!o.cooking?" ready":""}" data-t="${n}">🥡 ${esc(tableName(+n))} · ${Math.round(o.total/1000)}к${o.cooking?`<span class="ck">${o.cooking}</span>`:""}${o.ready?`<span class="rd">✓${o.ready}</span>`:""}</button>`).join("");

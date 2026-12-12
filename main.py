@@ -202,6 +202,7 @@ DEFAULT_SETTINGS = {
     "service": "10",
     "tables": "15",
     "waiter_pct": "10",
+    "newyear": "auto",  # auto — с 1 декабря по 15 января, 1 — всегда, 0 — выключено
     "footer": "",
 }
 
@@ -1335,6 +1336,17 @@ def manifest():
     return JSONResponse({"name": "Chinor", "short_name": "Chinor", "start_url": "/", "display": "standalone",
                          "background_color": "#ffffff", "theme_color": "#3a8a1c",
                          "icons": [{"src": "/static/logo.jpg", "sizes": "1000x750", "type": "image/jpeg"}]})
+
+
+@app.get("/api/theme")
+def theme(db: Session = Depends(get_db)):
+    v = setting(db, "newyear", "auto")
+    if v == "auto":
+        d = datetime.now(TZ)
+        on = d.month == 12 or (d.month == 1 and d.day <= 15)
+    else:
+        on = v == "1"
+    return JSONResponse({"newyear": on}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/health")
