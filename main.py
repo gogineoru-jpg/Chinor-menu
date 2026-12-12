@@ -120,6 +120,7 @@ class Order(Base):
     pay_debt = Column(Integer, default=0)
     pay_comp = Column(Integer, default=0)  # греф — за счёт заведения, уходит в расходы
     comp_name = Column(String(150), default="")
+    takeaway = Column(Boolean, default=False)  # с собой: без обслуживания и без % официанта
     debt_name = Column(String(150), default="")
     debt_phone = Column(String(50), default="")
     debt_paid = Column(Integer, default=0)
@@ -241,6 +242,8 @@ def migrate():
         for col in ("waiter_earn", "pay_cash", "pay_card", "pay_transfer", "pay_debt", "pay_comp"):
             if col not in cols:
                 con.execute(text(f"ALTER TABLE orders ADD COLUMN {col} INTEGER DEFAULT 0"))
+        if "takeaway" not in cols:
+            con.execute(text("ALTER TABLE orders ADD COLUMN takeaway BOOLEAN DEFAULT FALSE"))
         if "comp_name" not in cols:
             con.execute(text("ALTER TABLE orders ADD COLUMN comp_name VARCHAR(150) DEFAULT ''"))
 
@@ -642,9 +645,12 @@ def order_items(db, oid):
     return db.scalars(select(OrderItem).where(OrderItem.order_id == oid).order_by(OrderItem.id)).all()
 
 
+TAKEAWAY_BASE = 900  # номера 901, 902… — заказы с собой
+
+
 def calc(db, o: Order):
     sub = sum(i.price * i.qty for i in order_items(db, o.id))
-    pct = float(setting(db, "service", "0") or 0)
+    pct = 0 if o.takeaway else float(setting(db, "service", "0") or 0)
     svc = round(sub * pct / 100)
     return sub, svc, sub + svc
 
@@ -664,7 +670,7 @@ def debt_amount(o: Order):
 
 def order_dict(db, o: Order, full=True):
     sub, svc, tot = calc(db, o) if o.status == "open" else (o.subtotal, o.service, o.total)
-    d = {"id": o.id, "table_no": o.table_no, "guests": o.guests, "waiter_name": o.waiter_name, "waiter_id": o.waiter_id,
+    d = {"id": o.id, "table_no": o.table_no, "guests": o.guests, "waiter_name": o.waiter_name, "waiter_id": o.waiter_id, "takeaway": bool(o.takeaway),
          "status": o.status, "note": o.note or "", "created_at": iso(o.created_at), "closed_at": iso(o.closed_at),
          "payment": o.payment, "subtotal": sub, "service": svc, "total": tot,
          "debt_name": o.debt_name, "debt_phone": o.debt_phone, "debt_paid": o.debt_paid or 0,
@@ -686,7 +692,7 @@ def tables(db: Session = Depends(get_db), me: Me = Depends(staff)):
         sub, svc, tot = calc(db, o)
         tk = db.scalars(select(Ticket).where(Ticket.order_id == o.id)).all()
         by_table[o.table_no] = {"order_id": o.id, "guests": o.guests, "total": tot, "waiter_name": o.waiter_name,
-                                "waiter_id": o.waiter_id or 0,
+                                "waiter_id": o.waiter_id or 0, "takeaway": bool(o.takeaway),
                                 "created_at": iso(o.created_at),
                                 "cooking": sum(1 for t in tk if t.status == "new"),
                                 "ready": sum(1 for t in tk if t.status == "done")}
@@ -700,12 +706,22 @@ def tables(db: Session = Depends(get_db), me: Me = Depends(staff)):
 
 
 class OpenIn(BaseModel):
-    table_no: int = Field(ge=1, le=500)
-    guests: int = Field(ge=1, le=200)
+    table_no: int = Field(default=0, ge=0, le=999)
+    guests: int = Field(default=1, ge=1, le=200)
+    takeaway: bool = False
 
 
 @app.post("/api/orders")
 def open_order(data: OpenIn, db: Session = Depends(get_db), me: Me = Depends(staff)):
+    if data.takeaway:
+        busy = set(db.scalars(select(Order.table_no).where(Order.status == "open", Order.table_no > TAKEAWAY_BASE)))
+        no = next(n for n in range(TAKEAWAY_BASE + 1, 1000) if n not in busy)
+        o = Order(table_no=no, guests=data.guests, waiter_id=me.id, waiter_name=me.name, takeaway=True)
+        db.add(o)
+        db.commit()
+        return order_dict(db, o)
+    if not 1 <= data.table_no <= TAKEAWAY_BASE:
+        raise HTTPException(400, "Выберите стол")
     ex = db.scalar(select(Order).where(Order.status == "open", Order.table_no == data.table_no))
     if ex:
         return order_dict(db, ex)
@@ -727,6 +743,7 @@ class OrderPatch(BaseModel):
     guests: int | None = Field(default=None, ge=1, le=200)
     table_no: int | None = Field(default=None, ge=1, le=500)
     note: str | None = None
+    takeaway: bool | None = None
 
 
 @app.patch("/api/orders/{oid}")
@@ -742,6 +759,8 @@ def patch_order(oid: int, data: OrderPatch, db: Session = Depends(get_db), me: M
             t.table_no = data.table_no
     if data.guests:
         o.guests = data.guests
+    if data.takeaway is not None:
+        o.takeaway = data.takeaway
     if data.note is not None:
         o.note = data.note[:500]
     db.commit()
@@ -835,7 +854,7 @@ def close_order(oid: int, data: CloseIn, db: Session = Depends(get_db), me: Me =
         raise HTTPException(400, "Укажите, на кого записать долг")
     o.subtotal, o.service, o.total = sub, svc, tot
     # админ — не официант: за столы, которые открыл админ, процент не начисляется
-    o.waiter_earn = 0 if not o.waiter_id else round(sub * float(setting(db, "waiter_pct", "10") or 0) / 100)
+    o.waiter_earn = 0 if (not o.waiter_id or o.takeaway) else round(sub * float(setting(db, "waiter_pct", "10") or 0) / 100)
     o.pay_cash, o.pay_card, o.pay_transfer, o.pay_debt = data.cash, data.card, data.transfer, debt
     used = [k for k, v in (("cash", data.cash), ("card", data.card), ("transfer", data.transfer), ("debt", debt)) if v > 0]
     o.payment = used[0] if len(used) == 1 else "mixed"
@@ -895,7 +914,7 @@ def kitchen_list(db: Session = Depends(get_db), me: Me = Depends(kitchen)):
         o = db.get(Order, t.order_id)
         out.append({"id": t.id, "table_no": t.table_no, "waiter_name": t.waiter_name, "note": t.note,
                     "status": t.status, "created_at": iso(t.created_at), "done_at": iso(t.done_at),
-                    "guests": o.guests if o else None,
+                    "guests": o.guests if o else None, "takeaway": bool(o.takeaway) if o else False,
                     "lines": [{"name": l.name, "qty": l.qty, "comment": l.comment} for l in lines]})
     return {"server_time": iso(now()), "tickets": out}
 

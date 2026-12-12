@@ -26,6 +26,7 @@ window.FLOOR = {
   ]
 };
 window.tableName = function (no) {
+  if (Number(no) > 900) return "С собой №" + (Number(no) - 900);
   const t = (window.FLOOR.tables || []).find(x => x.no === Number(no));
   return t ? t.name : "Стол " + no;
 };

@@ -77,6 +77,16 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .ft .bd .rd{background:#fff;color:var(--g2)}
 .ft.ready{animation:rdy 1.2s ease-in-out infinite}
 @keyframes rdy{50%{box-shadow:0 0 0 6px #ffffffaa,0 4px 12px #24600f55}}
+/* с собой */
+.tw{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.tws{display:flex;flex-wrap:wrap;gap:8px}
+.tk2{height:48px;padding:0 14px;border-radius:14px;border:2px solid var(--g);background:var(--lime);font-weight:800;color:var(--g2);display:flex;align-items:center;gap:8px}
+.tk2 .ck{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--gold);color:#2a1a00}
+.tk2 .rd{font-size:11px;padding:1px 7px;border-radius:99px;background:#fff;color:var(--g2);border:1px solid var(--g)}
+.tk2.ready{animation:rdy 1.2s ease-in-out infinite}
+.twrow{display:flex;align-items:center;gap:10px;background:#fff8e6;border:1.5px solid var(--gold);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-weight:700;cursor:pointer}
+.twrow input{width:22px;height:22px;flex:none}
+.twrow small{display:block;color:var(--soft);font-weight:500}
 /* бронь на карте */
 .ft .rs{position:absolute;left:4px;bottom:4px;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:#6b3fa0;color:#fff;white-space:nowrap}
 .ft.resv{box-shadow:0 0 0 3px #b99be0,0 0 0 6px #6b3fa055}
@@ -221,6 +231,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
   <div class="mine" id="mine"></div>
   <h2>Зал</h2>
   <div class="legend"><span><i style="background:#c98a4b"></i>Свободен</span><span><i style="background:var(--g)"></i>Занят</span><span><i style="background:var(--gold)"></i>Готовится</span><span><i style="background:#fff;border:2px solid var(--g)"></i>Готово — забрать</span></div>
+  <div class="tw"><button class="btn gold" id="bTake">🥡 Заказ с собой</button><div class="tws" id="takeList"></div></div>
   <div class="floor" id="tables"></div>
 </main>
 
@@ -233,6 +244,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
   </div>
   <div class="box" id="oItems"></div>
   <div class="box"><div class="tot" id="oTot"></div></div>
+  <label class="twrow" id="twRow"><input type="checkbox" id="twChk"><span>🥡 С собой<small>Без обслуживания и без процента официанту</small></span></label>
   <p class="warn hide" id="oNote" style="background:#efe7fa;color:#4a2a78"></p>
   <p class="warn hide" id="notMine"></p>
   <div class="acts">
@@ -352,6 +364,8 @@ async function loadTables(){
       return `<button class="${cls}" data-t="${t.no}" aria-label="${esc(t.name)}${o?", занят":", свободен"}" style="left:${P(t.x,F.w)};top:${P(t.y,F.h)};width:${P(t.w,F.w)};height:${P(t.h,F.h)}">${badges}<span class="n">${esc(room?t.name.replace("-кабинка",""):t.short)}</span>${room?`<span class="tbl"></span>`:""}${info}${o?`<span class="s">${esc(o.waiter_name)}</span>`:""}${rv?`<span class="rs">🕒 ${rv.time_from}</span>`:""}</button>`;
     }).join("");
     $("tables").innerHTML=h;
+    const tk=Object.entries(TABLES.open).filter(([n])=>+n>900).sort((a,b)=>a[0]-b[0]);
+    $("takeList").innerHTML=tk.map(([n,o])=>`<button class="tk2${o.ready&&!o.cooking?" ready":""}" data-t="${n}">🥡 ${esc(tableName(+n))} · ${Math.round(o.total/1000)}к${o.cooking?`<span class="ck">${o.cooking}</span>`:""}${o.ready?`<span class="rd">✓${o.ready}</span>`:""}</button>`).join("");
   }catch(e){toast(e.message)}
 }
 const hm2m=t=>{const [h,m]=t.split(":").map(Number);return h*60+m};
@@ -361,6 +375,8 @@ function nextRes(no){const list=(TABLES.res||{})[no]||[],n=nowMin();
   return list.find(r=>{let a=hm2m(r.time_from),b=hm2m(r.time_to);if(b<=a)b+=1440;return b>n})}
 // бронь скоро (за 2 часа) или уже идёт
 function resSoon(r){const n=nowMin(),a=hm2m(r.time_from);return a-n<=120}
+$("takeList").onclick=e=>{const b=e.target.closest("[data-t]");if(b)openOrder(TABLES.open[b.dataset.t].order_id)};
+$("bTake").onclick=async()=>{try{ORDER=await api("/api/orders",{method:"POST",body:JSON.stringify({takeaway:true})});show("vOrder");renderOrder();openMenu()}catch(e){toast(e.message)}};
 $("tables").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;const n=+b.dataset.t,o=TABLES.open[n];
   if(o){openOrder(o.order_id);return}
   const rv=nextRes(n);
@@ -388,7 +404,11 @@ function askGuests(n,edit){
 async function openOrder(id){try{ORDER=await api("/api/orders/"+id);show("vOrder");renderOrder()}catch(e){toast(e.message)}}
 const ST={new:"Готовится на кухне",done:"Готово",cancelled:"Отменено"};
 function renderOrder(){
-  const o=ORDER;$("oTitle").textContent=tableName(o.table_no);$("oGuests").textContent="👥 "+o.guests+" гост.";
+  const o=ORDER;$("oTitle").textContent=tableName(o.table_no)+(o.takeaway&&o.table_no<=900?" · 🥡":"");$("oGuests").textContent="👥 "+o.guests+" гост.";
+  const isTk=o.table_no>900;
+  $("twRow").classList.toggle("hide",isTk);$("twChk").checked=!!o.takeaway;
+  $("oGuests").classList.toggle("hide",isTk);$("bMove").classList.toggle("hide",isTk);
+  $("oNote").classList.toggle("hide",!o.note);$("oNote").textContent=o.note||"";
   if(!o.items.length){$("oItems").innerHTML=`<p class="empty">Пока ничего не заказано</p>`}
   else{
     $("oItems").innerHTML=o.tickets.map((t,i)=>{
@@ -405,12 +425,14 @@ function renderOrder(){
   $("bCancel").classList.toggle("hide",(!!o.items.length&&!IS_ADMIN)||!mine);
   $("bCancel").textContent=T(o.items.length?"Отменить заказ (админ)":"Освободить стол");
   $("bMove").style.gridColumn=$("bCancel").classList.contains("hide")?"1/-1":"";
+  $("bCancel").style.gridColumn=$("bMove").classList.contains("hide")?"1/-1":"";
 }
 $("oItems").onclick=async e=>{const b=e.target.closest("[data-rm]");if(!b)return;
   if(!ask("Убрать одну порцию из заказа?"))return;
   try{ORDER=await api(`/api/orders/${ORDER.id}/items/${b.dataset.rm}`,{method:"DELETE"});renderOrder()}catch(err){toast(err.message)}};
 $("back").onclick=()=>{show("vTables");loadTables()};
 $("oGuests").onclick=()=>askGuests(ORDER.table_no,true);
+$("twChk").onchange=async()=>{try{ORDER=await api("/api/orders/"+ORDER.id,{method:"PATCH",body:JSON.stringify({takeaway:$("twChk").checked})});renderOrder();toast(T(ORDER.takeaway?"Отмечено: с собой":"Отметка «с собой» снята"))}catch(e){toast(e.message);$("twChk").checked=!$("twChk").checked}};
 $("bCancel").onclick=async()=>{if(!ask("Отменить: "+tableName(ORDER.table_no)+"?"))return;
   try{await api(`/api/orders/${ORDER.id}/cancel`,{method:"POST"});toast("Стол отменён");show("vTables");loadTables()}catch(e){toast(e.message)}};
 $("bMove").onclick=()=>{

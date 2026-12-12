@@ -32,6 +32,7 @@ main{padding:16px 18px 30px}
 .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 16px;background:#24381b}
 .hd .tb{font:800 34px/1 Unbounded,sans-serif}
 .hd .tb small{font:700 16px Manrope,sans-serif;color:var(--soft);display:block;margin-top:6px}
+.pack{display:inline-block;background:var(--gold);color:#2a1a00;font-weight:800;padding:1px 8px;border-radius:8px;margin:4px 0}
 .hd .age{font:800 22px Unbounded,sans-serif;white-space:nowrap;text-align:right}
 .hd .age small{display:block;font:600 14px Manrope,sans-serif;color:var(--soft)}
 .ls{padding:8px 16px 4px;flex:1}
@@ -124,7 +125,7 @@ function render(){
   $("cnt").textContent=act.length?"· "+act.length:"";
   document.title=(act.length?`(${act.length}) `:"")+"Chinor — кухня";
   $("grid").innerHTML=act.length?act.map(t=>{const m=mins(t.created_at);return `<article class="tk${unseen.has(t.id)?" fresh":""}${m>=20?" late":""}" data-seen="${t.id}">
-    <div class="hd"><div class="tb">${esc(tableName(t.table_no))}<small>${esc(t.waiter_name)}${t.guests?" · гостей: "+t.guests:""}</small></div><div class="age">${m} мин<small>${hm(t.created_at)}</small></div></div>
+    <div class="hd"><div class="tb">${t.table_no>900?"🥡 ":""}${esc(tableName(t.table_no))}${t.takeaway&&t.table_no<=900?" · 🥡":""}<small>${t.table_no>900||t.takeaway?`<span class="pack">${T("УПАКОВАТЬ С СОБОЙ")}</span> `:""}${esc(t.waiter_name)}${t.guests?" · гостей: "+t.guests:""}</small></div><div class="age">${m} мин<small>${hm(t.created_at)}</small></div></div>
     <div class="ls">${t.lines.map(l=>`<div class="l"><span class="q">${l.qty}×</span><span>${esc(l.name)}${l.comment?`<small>${esc(l.comment)}</small>`:""}</span></div>`).join("")}</div>
     ${t.note?`<div class="note">⚠ ${esc(t.note)}</div>`:""}
     <button class="done" data-done="${t.id}">Готово ✓</button></article>`}).join(""):`<p class="empty">Новых заказов нет</p>`;
