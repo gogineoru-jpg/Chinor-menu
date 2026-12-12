@@ -179,6 +179,9 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .pays button{height:56px;border-radius:14px;border:2px solid var(--line);background:#fff;font-weight:800}
 .pays button.on{border-color:var(--g);background:var(--lime);color:var(--g2)}
 .pays button.debt.on{border-color:var(--red);background:#fdecea;color:var(--red)}
+.plist{display:grid;gap:8px;margin:8px 0}
+.plist button{text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:16px}
+.plist small{display:block;color:var(--soft);font-weight:500;font-size:12px}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
 .quick button{height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:14px}
 .quick button.debt{color:var(--red);border-color:#f3c4c0}
@@ -250,6 +253,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
   <p class="warn hide" id="notMine"></p>
   <div class="acts">
     <button class="btn pri full" id="bAdd">+ Добавить блюда</button>
+    <button class="btn full" id="bPrint">🖨 Печать счёта</button>
     <button class="btn gold full" id="bClose">Закрыть счёт</button>
     <button class="btn" id="bMove">Пересадить</button>
     <button class="btn dan" id="bCancel">Отменить стол</button>
@@ -292,6 +296,7 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 
 <script src="/static/floor.js?v=1"></script>
 <script src="/static/sound.js?v=1"></script>
+<script src="/static/print.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -422,6 +427,7 @@ function renderOrder(){
   $("oTot").innerHTML=`<div><span>Блюда</span><span>${fmt(o.subtotal)}</span></div>${o.service?`<div><span>Обслуживание ${pct}%</span><span>${fmt(o.service)}</span></div>`:""}<div class="big"><span>Итого</span><span>${fmt(o.total)}</span></div>`;
   const mine=IS_ADMIN||o.waiter_id===MY_ID;
   $("bClose").disabled=!o.items.length||!mine;
+  $("bPrint").disabled=!o.items.length;
   $("notMine").classList.toggle("hide",mine);$("notMine").textContent=T("Это стол официанта")+" "+o.waiter_name+". "+T("Закрыть счёт может только он или админ.");
   // официант может только освободить пустой стол; удалять блюда и заказы с блюдами — только админ
   $("bCancel").classList.toggle("hide",(!!o.items.length&&!IS_ADMIN)||!mine);
@@ -443,6 +449,34 @@ $("bMove").onclick=()=>{
   $("mc").onclick=closeDlg;
   $("mo").onclick=async()=>{try{ORDER=await api("/api/orders/"+ORDER.id,{method:"PATCH",body:JSON.stringify({table_no:+$("mv").value})});closeDlg();renderOrder();toast("Пересадили: "+tableName(ORDER.table_no))}catch(e){$("mmsg").textContent=e.message}};
 };
+
+/* печать счёта */
+function printerList(after){
+  let r="";try{r=ChinorNative.printers()}catch(e){r="NONE"}
+  if(r==="PERM"){toast(T("Разрешите доступ к Bluetooth и нажмите ещё раз"));return}
+  if(r==="OFF"){toast(T("Включите Bluetooth на телефоне"));return}
+  if(r==="NONE"){toast(T("На этом устройстве нет Bluetooth"));return}
+  let list=[];try{list=JSON.parse(r)}catch(e){}
+  dlg(`<h3>${T("Выберите принтер")}</h3>${list.length?`<div class="plist">${list.map(p=>`<button data-pa="${esc(p.address)}">🖨 ${esc(p.name)}<small>${esc(p.address)}</small></button>`).join("")}</div>`:`<p class="soft2">${T("Нет подключённых устройств. Включите принтер, откройте на телефоне Настройки → Bluetooth, найдите принтер и подключите его (PIN обычно 0000 или 1234). Потом нажмите «Печать» ещё раз.")}</p>`}<div class="row2"><button class="btn" id="pcl">${T("Отмена")}</button></div>`);
+  $("pcl").onclick=closeDlg;
+  document.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>{try{localStorage.setItem("chinorPrinter",b.dataset.pa);localStorage.setItem("chinorPrinterName",b.textContent)}catch(e){}closeDlg();after&&after()});
+}
+window.onChinorPrint=(ok,msg)=>{$("bPrint").disabled=false;
+  if(ok)toast(T("Счёт напечатан ✓"));
+  else{toast(T("Не удалось напечатать")+": "+msg);if(ask("Принтер не ответил. Выбрать другой принтер?"))printerList(doPrint)}};
+function doPrint(){
+  const addr=(()=>{try{return localStorage.getItem("chinorPrinter")}catch(e){return null}})();
+  if(!addr){printerList(doPrint);return}
+  $("bPrint").disabled=true;toast(T("Печатаю…"));
+  try{ChinorPrint.send(addr,ORDER,MENU.settings||{})}catch(e){$("bPrint").disabled=false;toast(e.message)}
+  setTimeout(()=>{$("bPrint").disabled=!ORDER||!ORDER.items.length},25000);
+}
+$("bPrint").onclick=async()=>{
+  if(!window.ChinorNative||!ChinorNative.printRaw){toast(T("Печать работает в приложении Chinor для Android"));return}
+  try{ORDER=await api("/api/orders/"+ORDER.id);renderOrder()}catch(e){}
+  doPrint();
+};
+$("bPrint").addEventListener("contextmenu",e=>{e.preventDefault();if(window.ChinorNative)printerList()});
 
 /* закрытие счёта */
 $("bClose").onclick=()=>{
@@ -484,7 +518,9 @@ $("bClose").onclick=()=>{
     if(left>0&&!$("dn").value.trim()){$("cmsg").textContent=T("Укажите, на кого записать долг");$("dn").focus();return}
     $("co").disabled=true;try{
     const o=await api(`/api/orders/${ORDER.id}/close`,{method:"POST",body:JSON.stringify({cash:v("pCash"),card:v("pCard"),transfer:v("pTr"),debt_name:left>0?$("dn").value:"",debt_phone:left>0?$("dp").value:""})});
-    closeDlg();toast(`${tableName(o.table_no)} закрыт · ${fmt(o.total)}`+(o.parts.debt?` · ${T("Долг")}: ${fmt(o.parts.debt)}`:""));show("vTables");loadTables();
+    closeDlg();toast(`${tableName(o.table_no)} закрыт · ${fmt(o.total)}`+(o.parts.debt?` · ${T("Долг")}: ${fmt(o.parts.debt)}`:""));
+    if(window.ChinorNative&&ChinorNative.printRaw&&ask("Напечатать чек гостю?")){ORDER=o;doPrint()}
+    show("vTables");loadTables();
   }catch(e){$("cmsg").textContent=e.message;$("co").disabled=false}};
 };
 

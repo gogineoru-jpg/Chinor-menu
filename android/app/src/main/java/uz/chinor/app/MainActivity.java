@@ -1,6 +1,18 @@
 package uz.chinor.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothSocket;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.util.Base64;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.OutputStream;
+import java.lang.reflect.Method;
+import java.util.UUID;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
@@ -136,6 +148,75 @@ public class MainActivity extends Activity {
                 if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(new Locale("ru", "RU"));
                 tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "chinor");
             });
+        }
+
+        /** Список сопряжённых Bluetooth-устройств: JSON [{name,address}], либо "PERM" / "OFF" / "NONE". */
+        @JavascriptInterface
+        public String printers() {
+            if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 11));
+                return "PERM";
+            }
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a == null) return "NONE";
+            if (!a.isEnabled()) return "OFF";
+            try {
+                JSONArray arr = new JSONArray();
+                for (BluetoothDevice d : a.getBondedDevices()) {
+                    JSONObject o = new JSONObject();
+                    o.put("name", d.getName() == null ? d.getAddress() : d.getName());
+                    o.put("address", d.getAddress());
+                    arr.put(o);
+                }
+                return arr.toString();
+            } catch (Exception e) {
+                return "[]";
+            }
+        }
+
+        /** Печать: address — MAC принтера, b64 — команды ESC/POS в base64. Ответ придёт в window.onChinorPrint(ok, msg). */
+        @JavascriptInterface
+        public void printRaw(String address, String b64) {
+            new Thread(() -> {
+                String err = null;
+                BluetoothSocket sock = null;
+                try {
+                    byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                    BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+                    if (a == null || !a.isEnabled()) throw new Exception("Bluetooth выключен");
+                    BluetoothDevice dev = a.getRemoteDevice(address);
+                    UUID spp = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+                    try {
+                        sock = dev.createRfcommSocketToServiceRecord(spp);
+                        sock.connect();
+                    } catch (Exception e1) {
+                        try { if (sock != null) sock.close(); } catch (Exception ignored) { }
+                        try {
+                            sock = dev.createInsecureRfcommSocketToServiceRecord(spp);
+                            sock.connect();
+                        } catch (Exception e2) {
+                            try { if (sock != null) sock.close(); } catch (Exception ignored) { }
+                            Method m = dev.getClass().getMethod("createRfcommSocket", int.class);
+                            sock = (BluetoothSocket) m.invoke(dev, 1);
+                            sock.connect();
+                        }
+                    }
+                    OutputStream out = sock.getOutputStream();
+                    for (int i = 0; i < data.length; i += 1024) {
+                        out.write(data, i, Math.min(1024, data.length - i));
+                        out.flush();
+                        Thread.sleep(35);
+                    }
+                    Thread.sleep(600);
+                } catch (Exception e) {
+                    err = e.getMessage() == null ? e.toString() : e.getMessage();
+                } finally {
+                    try { if (sock != null) sock.close(); } catch (Exception ignored) { }
+                }
+                final String msg = err == null ? "" : err.replace("'", " ").replace("\\", " ").replace("\n", " ").replace("\r", " ");
+                final boolean ok = err == null;
+                runOnUiThread(() -> web.evaluateJavascript("window.onChinorPrint&&window.onChinorPrint(" + ok + ",'" + msg + "')", null));
+            }).start();
         }
 
         @JavascriptInterface
