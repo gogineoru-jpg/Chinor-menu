@@ -203,6 +203,7 @@ DEFAULT_SETTINGS = {
     "service": "10",
     "tables": "15",
     "waiter_pct": "10",
+    "single_fee": "2000",  # один гость за столом: обслуживание фиксированной суммой
     "newyear": "auto",  # auto — с 1 декабря по 15 января, 1 — всегда, 0 — выключено
     "footer": "",
 }
@@ -664,10 +665,22 @@ def order_items(db, oid):
 TAKEAWAY_BASE = 900  # номера 901, 902… — заказы с собой
 
 
+def single_fee(db):
+    """Обслуживание для стола с одним гостем — фиксированная сумма вместо процента."""
+    try:
+        return max(0, int(float(setting(db, "single_fee", "2000") or 0)))
+    except ValueError:
+        return 0
+
+
 def calc(db, o: Order):
     sub = sum(i.price * i.qty for i in order_items(db, o.id))
-    pct = 0 if o.takeaway else float(setting(db, "service", "0") or 0)
-    svc = round(sub * pct / 100)
+    if o.takeaway or not sub:
+        svc = 0
+    elif (o.guests or 1) == 1:
+        svc = single_fee(db)
+    else:
+        svc = round(sub * float(setting(db, "service", "0") or 0) / 100)
     return sub, svc, sub + svc
 
 
@@ -878,7 +891,12 @@ def close_order(oid: int, data: CloseIn, db: Session = Depends(get_db), me: Me =
         raise HTTPException(400, "Укажите, на кого записать долг")
     o.subtotal, o.service, o.total = sub, svc, tot
     # админ — не официант: за столы, которые открыл админ, процент не начисляется
-    o.waiter_earn = 0 if (not o.waiter_id or o.takeaway) else round(sub * float(setting(db, "waiter_pct", "10") or 0) / 100)
+    if not o.waiter_id or o.takeaway:
+        o.waiter_earn = 0
+    elif (o.guests or 1) == 1:
+        o.waiter_earn = svc  # один гость: официант получает фиксированную плату за обслуживание, а не процент
+    else:
+        o.waiter_earn = round(sub * float(setting(db, "waiter_pct", "10") or 0) / 100)
     o.pay_cash, o.pay_card, o.pay_transfer, o.pay_debt = data.cash, data.card, data.transfer, debt
     used = [k for k, v in (("cash", data.cash), ("card", data.card), ("transfer", data.transfer), ("debt", debt)) if v > 0]
     o.payment = used[0] if len(used) == 1 else "mixed"

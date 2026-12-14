@@ -144,6 +144,8 @@
     "Цена в меню": "Menyudagi narx",
     "Впишите цену": "Narxni yozing",
     "Впишите цену для": "Narxni yozing:",
+    "Обслуживание (1 гость)": "Xizmat haqi (1 mehmon)",
+    "Один гость за столом: обслуживание, сум (вместо %)": "Stolda bitta mehmon: xizmat haqi, so'm (% o'rniga)",
     "Вход для сотрудников": "Xodimlar uchun kirish",
     "Официанты, кухня и администратор": "Ofitsiantlar, oshxona va administrator",
     "Логин (латиницей)": "Login (lotin harflarida)",
