@@ -1532,6 +1532,10 @@ def theme(db: Session = Depends(get_db)):
     return JSONResponse({"newyear": on}, headers={"Cache-Control": "no-store"})
 
 
+APP_VERSION = (os.getenv("RENDER_GIT_COMMIT") or str(int(time.time())))[:12]
+
+
 @app.get("/health")
 def health():
-    return {"ok": True, "db": "postgres" if DB_URL.startswith("postgresql") else "sqlite"}
+    return JSONResponse({"ok": True, "db": "postgres" if DB_URL.startswith("postgresql") else "sqlite", "version": APP_VERSION},
+                        headers={"Cache-Control": "no-store"})

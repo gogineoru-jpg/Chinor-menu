@@ -8,6 +8,7 @@
 <link rel="manifest" href="/manifest.json">
 <script src="/static/i18n.js?v=1"></script>
 <script src="/static/festive.js?v=1" defer></script>
+<script src="/static/autoupdate.js?v=1" defer></script>
 <title>Chinor — официант</title>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -426,7 +427,7 @@ function renderOrder(){
         ls.map(l=>`<div class="ln"><span><b>${l.qty} × ${esc(l.name)}</b><small>${fmt(l.price)} за шт.${l.comment?" · "+esc(l.comment):""}</small></span><span class="p">${fmt(l.qty*l.price)}</span>${IS_ADMIN?`<button class="rm" data-rm="${l.id}" aria-label="Убрать одну порцию">−</button>`:"<span></span>"}</div>`).join("")+`</div>`}).join("");
   }
   const pct=parseFloat(MENU.settings.service||0);
-  $("oTot").innerHTML=`<div><span>Блюда</span><span>${fmt(o.subtotal)}</span></div>${o.service?`<div><span>${o.guests===1&&o.table_no<=900?T("Обслуживание (1 гость)"):"Обслуживание "+pct+"%"}</span><span>${fmt(o.service)}</span></div>`:""}<div class="big"><span>Итого</span><span>${fmt(o.total)}</span></div>`;
+  $("oTot").innerHTML=`<div><span>Блюда</span><span>${fmt(o.subtotal)}</span></div>${o.service?`<div><span>${o.guests==1&&o.table_no<=900?T("Обслуживание (1 гость)"):"Обслуживание "+pct+"%"}</span><span>${fmt(o.service)}</span></div>`:""}<div class="big"><span>Итого</span><span>${fmt(o.total)}</span></div>`;
   const mine=IS_ADMIN||o.waiter_id===MY_ID;
   $("bClose").disabled=!o.items.length||!mine;
   $("bPrint").disabled=!o.items.length;
