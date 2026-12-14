@@ -161,6 +161,8 @@ h2{font:700 20px/1.2 Unbounded,sans-serif;margin:6px 0 12px}
 .mi b{display:block;line-height:1.25}
 .mi small{color:var(--soft);white-space:nowrap}
 .mi.off{opacity:.45}
+.opl{display:inline-flex;align-items:center;gap:6px;margin:6px 6px 0 0;padding:3px 4px 3px 10px;border-radius:99px;background:#e1efff;color:#1d4f91;font-weight:800;font-size:14px}
+.opl button{width:28px;height:28px;border-radius:50%;border:0;background:#fff;color:var(--red);font-weight:800}
 .step{display:flex;align-items:center;gap:4px}
 .step button{width:44px;height:44px;border-radius:12px;border:0;background:var(--g);color:#fff;font-size:22px;font-weight:800}
 .step button.m{background:var(--lime);color:var(--g2)}
@@ -525,9 +527,10 @@ $("bClose").onclick=()=>{
 };
 
 /* выбор блюд */
-function openMenu(){cart={};$("mNote").value="";$("mq").value="";mcat="";$("mTitle").textContent=tableName(ORDER.table_no)+" · добавить";renderMenu();$("menuSheet").classList.remove("hide")}
+let OPEN=[];  // блюда с ручной ценой: [{k,item_id,price,comment}]
+function openMenu(){cart={};OPEN=[];$("mNote").value="";$("mq").value="";mcat="";$("mTitle").textContent=tableName(ORDER.table_no)+" · добавить";renderMenu();$("menuSheet").classList.remove("hide")}
 $("bAdd").onclick=openMenu;
-$("mClose").onclick=()=>{if(Object.keys(cart).length&&!ask("Выбранные блюда не отправлены. Закрыть?"))return;$("menuSheet").classList.add("hide")};
+$("mClose").onclick=()=>{if((Object.keys(cart).length||OPEN.length)&&!ask("Выбранные блюда не отправлены. Закрыть?"))return;$("menuSheet").classList.add("hide")};
 function renderMenu(){
   const cats=MENU.categories.filter(c=>MENU.items.some(i=>i.category_id===c.id));
   $("mcats").innerHTML=`<button data-c="" class="${mcat?"":"on"}">Все</button>`+cats.map(c=>`<button data-c="${c.id}" class="${String(c.id)===mcat?"on":""}">${esc(c.name)}</button>`).join("");
@@ -538,21 +541,40 @@ function renderMenu(){
     const its=MENU.items.filter(i=>i.category_id===c.id&&(!q||i.name.toLowerCase().includes(q)));
     if(!its.length)continue;
     if(!mcat)h+=`<h2 style="font-size:16px;margin:16px 0 2px">${esc(c.name)}</h2>`;
-    h+=its.map(i=>{const k=cart[i.id]||0;return `<div class="mi${i.available?"":" off"}"><div class="ph">${i.photo_id?`<img src="/img/${Number(i.photo_id)}" alt="" loading="lazy">`:esc(i.name[0]||"")}</div><div><b>${esc(i.name)}</b><small>${fmt(i.price)}${i.weight?" · "+esc(i.weight):""}${i.available?"":" · нет в наличии"}</small></div>${i.available?`<div class="step">${k?`<button class="m" data-m="${i.id}" aria-label="Меньше">−</button><span>${k}</span>`:""}<button data-p="${i.id}" aria-label="Добавить">+</button></div>`:""}</div>`}).join("");
+    h+=its.map(i=>{const k=cart[i.id]||0;
+      if(i.open_price){const mine=OPEN.filter(x=>x.item_id===i.id);
+        return `<div class="mi${i.available?"":" off"}"><div class="ph">${i.photo_id?`<img src="/img/${Number(i.photo_id)}" alt="" loading="lazy">`:esc(i.name[0]||"")}</div><div><b>${esc(i.name)}</b><small>✍ ${T("цена вручную")}${i.price?" · "+fmt(i.price)+(i.weight?" / "+esc(i.weight):""):""}${i.available?"":" · нет в наличии"}</small>
+          ${mine.map(x=>`<span class="opl">${fmt(x.price)}${x.comment?" · "+esc(x.comment):""}<button data-ox="${x.k}" aria-label="Убрать">×</button></span>`).join("")}</div>
+          ${i.available?`<div class="step"><button data-op="${i.id}" aria-label="Добавить с ценой">+</button></div>`:""}</div>`}
+      return `<div class="mi${i.available?"":" off"}"><div class="ph">${i.photo_id?`<img src="/img/${Number(i.photo_id)}" alt="" loading="lazy">`:esc(i.name[0]||"")}</div><div><b>${esc(i.name)}</b><small>${fmt(i.price)}${i.weight?" · "+esc(i.weight):""}${i.available?"":" · нет в наличии"}</small></div>${i.available?`<div class="step">${k?`<button class="m" data-m="${i.id}" aria-label="Меньше">−</button><span>${k}</span>`:""}<button data-p="${i.id}" aria-label="Добавить">+</button></div>`:""}</div>`}).join("");
   }
   $("mlist").innerHTML=h||`<p class="empty">Ничего не найдено</p>`;
-  const n=Object.values(cart).reduce((a,b)=>a+b,0),s=Object.entries(cart).reduce((a,[id,k])=>a+k*(MENU.items.find(i=>i.id==id)?.price||0),0);
+  const n=Object.values(cart).reduce((a,b)=>a+b,0)+OPEN.length,s=Object.entries(cart).reduce((a,[id,k])=>a+k*(MENU.items.find(i=>i.id==id)?.price||0),0)+OPEN.reduce((a,x)=>a+x.price,0);
   $("mSend").disabled=!n;$("mSend").textContent=n?`Отправить на кухню · ${n} шт · ${fmt(s)}`:"Выберите блюда";
 }
 $("mcats").onclick=e=>{const b=e.target.closest("[data-c]");if(b){mcat=b.dataset.c;renderMenu();$("mlist").scrollTop=0}};
 $("mq").oninput=renderMenu;
-$("mlist").onclick=e=>{const p=e.target.closest("[data-p]"),m=e.target.closest("[data-m]");
+function askPrice(it){
+  dlg(`<h3>${esc(it.name)}</h3>
+    <label for="opP">${T("Цена, сум")}</label><input id="opP" type="number" min="1" step="1000" inputmode="numeric" placeholder="${it.price||""}">
+    <label for="opC">${T("Вес / комментарий")}</label><input id="opC" maxlength="100" placeholder="${T("например: 1,4 кг")}">
+    ${it.price?`<p class="soft2">${T("Цена в меню")}: ${fmt(it.price)}${it.weight?" / "+esc(it.weight):""}</p>`:""}
+    <div class="row2"><button class="btn" id="opX">${T("Отмена")}</button><button class="btn pri" id="opS">${T("Добавить")}</button></div><div class="msg" id="opM"></div>`);
+  setTimeout(()=>$("opP").focus(),50);
+  $("opX").onclick=closeDlg;
+  $("opS").onclick=()=>{const pr=parseInt($("opP").value)||0;if(pr<=0){$("opM").textContent=T("Впишите цену");return}
+    OPEN.push({k:Date.now()+Math.random(),item_id:it.id,price:pr,comment:$("opC").value.trim()});closeDlg();renderMenu()};
+}
+$("mlist").onclick=e=>{const op=e.target.closest("[data-op]"),ox=e.target.closest("[data-ox]");
+  if(op){askPrice(MENU.items.find(i=>i.id==op.dataset.op));return}
+  if(ox){OPEN=OPEN.filter(x=>String(x.k)!==ox.dataset.ox);renderMenu();return}
+  const p=e.target.closest("[data-p]"),m=e.target.closest("[data-m]");
   if(p)cart[p.dataset.p]=(cart[p.dataset.p]||0)+1;
   if(m){cart[m.dataset.m]--;if(cart[m.dataset.m]<=0)delete cart[m.dataset.m]}
   if(p||m)renderMenu()};
 $("mSend").onclick=async()=>{$("mSend").disabled=true;
-  try{ORDER=await api(`/api/orders/${ORDER.id}/send`,{method:"POST",body:JSON.stringify({lines:Object.entries(cart).map(([id,q])=>({item_id:+id,qty:q})),note:$("mNote").value.trim()})});
-    cart={};$("menuSheet").classList.add("hide");renderOrder();toast("Заказ отправлен на кухню ✓")}
+  try{ORDER=await api(`/api/orders/${ORDER.id}/send`,{method:"POST",body:JSON.stringify({lines:Object.entries(cart).map(([id,q])=>({item_id:+id,qty:q})).concat(OPEN.map(x=>({item_id:x.item_id,qty:1,price:x.price,comment:x.comment}))),note:$("mNote").value.trim()})});
+    cart={};OPEN=[];$("menuSheet").classList.add("hide");renderOrder();toast("Заказ отправлен на кухню ✓")}
   catch(e){toast(e.message);$("mSend").disabled=false}};
 
 /* бронирование */

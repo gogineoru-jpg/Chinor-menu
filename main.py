@@ -68,6 +68,7 @@ class Item(Base):
     weight = Column(String(50), default="")
     price = Column(Integer, default=0)
     cost = Column(Integer, default=0)  # себестоимость
+    open_price = Column(Boolean, default=False)  # цену вводит официант (рыба на вес и т.п.)
     tags = Column(String(100), default="")
     available = Column(Boolean, default=True)
     photo_id = Column(Integer, nullable=True)
@@ -247,6 +248,8 @@ def migrate():
             con.execute(text("ALTER TABLE orders ADD COLUMN takeaway BOOLEAN DEFAULT FALSE"))
         if "comp_name" not in cols:
             con.execute(text("ALTER TABLE orders ADD COLUMN comp_name VARCHAR(150) DEFAULT ''"))
+        if "open_price" not in {c["name"] for c in ins.get_columns("menu_items")}:
+            con.execute(text("ALTER TABLE menu_items ADD COLUMN open_price BOOLEAN DEFAULT FALSE"))
 
 
 def load_menu(db):
@@ -282,6 +285,14 @@ def init_db():
                 db.add(Setting(key=k, value=v))
         db.commit()
         load_menu(db)
+        if db.get(Setting, "fish_open_v1") is None:
+            # рыба на вес (толстолоб, сазан): цену вписывает официант
+            for it in db.scalars(select(Item)):
+                n = (it.name or "").lower()
+                if "толстолоб" in n or "толсталоб" in n or "сазан" in n:
+                    it.open_price = True
+            db.add(Setting(key="fish_open_v1", value="1"))
+            db.commit()
         if db.get(Setting, "fix_admin_earn") is None:
             db.execute(text("UPDATE orders SET waiter_earn = 0 WHERE waiter_id = 0 OR waiter_id IS NULL"))
             db.add(Setting(key="fix_admin_earn", value="1"))
@@ -414,7 +425,7 @@ def me_info(me: Me = Depends(current)):
 # ---------- меню ----------
 def item_dict(i: Item):
     return {"id": i.id, "category_id": i.category_id, "name": i.name, "description": i.description or "",
-            "weight": i.weight or "", "price": i.price or 0, "cost": i.cost or 0,
+            "weight": i.weight or "", "price": i.price or 0, "cost": i.cost or 0, "open_price": bool(i.open_price),
             "tags": [t for t in (i.tags or "").split(",") if t],
             "available": bool(i.available), "photo_id": i.photo_id, "sort": i.sort or 0}
 
@@ -499,6 +510,7 @@ class ItemIn(BaseModel):
     weight: str = ""
     price: int = Field(ge=0)
     cost: int = Field(default=0, ge=0)
+    open_price: bool = False
     tags: list[str] = []
     available: bool = True
     photo_id: int | None = None
@@ -540,6 +552,7 @@ class PatchIn(BaseModel):
     price: int | None = Field(default=None, ge=0)
     cost: int | None = Field(default=None, ge=0)
     available: bool | None = None
+    open_price: bool | None = None
 
 
 @app.patch("/api/admin/items/{iid}", dependencies=[Depends(admin_only)])
@@ -553,6 +566,8 @@ def patch_item(iid: int, data: PatchIn, db: Session = Depends(get_db)):
         i.cost = data.cost
     if data.available is not None:
         i.available = data.available
+    if data.open_price is not None:
+        i.open_price = data.open_price
     db.commit()
     return item_dict(i)
 
@@ -772,6 +787,7 @@ class SendLine(BaseModel):
     item_id: int
     qty: int = Field(ge=1, le=100)
     comment: str = ""
+    price: int | None = Field(default=None, ge=1, le=100_000_000)  # для блюд с ручной ценой
 
 
 class SendIn(BaseModel):
@@ -791,8 +807,15 @@ def send_to_kitchen(oid: int, data: SendIn, db: Session = Depends(get_db), me: M
         it = db.get(Item, ln.item_id)
         if not it:
             raise HTTPException(400, "Блюдо не найдено")
-        db.add(OrderItem(order_id=o.id, ticket_id=t.id, item_id=it.id, name=it.name, price=it.price,
-                         cost=it.cost or 0, qty=ln.qty, comment=ln.comment[:200]))
+        price, cost = it.price, it.cost or 0
+        if it.open_price:
+            if not ln.price:
+                raise HTTPException(400, f"Впишите цену для «{it.name}»")
+            # себестоимость пересчитываем пропорционально цене (себестоимость в меню — за ту же единицу, что и цена)
+            cost = round((it.cost or 0) * ln.price / it.price) if it.price else 0
+            price = ln.price
+        db.add(OrderItem(order_id=o.id, ticket_id=t.id, item_id=it.id, name=it.name, price=price,
+                         cost=cost, qty=ln.qty, comment=ln.comment[:200]))
     db.commit()
     return order_dict(db, o)
 

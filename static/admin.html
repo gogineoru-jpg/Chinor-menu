@@ -101,7 +101,8 @@ td.pr{color:var(--g2);font-weight:700}td.pr.neg{color:var(--red)}
 button.th{cursor:pointer;padding:0;position:relative}
 button.th .cam{position:absolute;right:3px;bottom:3px;width:22px;height:22px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-size:13px;line-height:1}
 button.th.busy{opacity:.5}
-.nm b{display:block;line-height:1.25}.nm small{color:var(--soft)}
+.nm b{display:block;line-height:1.25}
+.opb{font:800 12px Manrope,sans-serif;padding:2px 8px;border-radius:99px;background:#e1efff;color:#1d4f91;white-space:nowrap}.nm small{color:var(--soft)}
 .price{position:relative}
 .price input{padding-right:44px;text-align:right;font-variant-numeric:tabular-nums}
 .price span{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--soft);pointer-events:none}
@@ -335,6 +336,10 @@ button.th.busy{opacity:.5}
       <div><label for="mSort">Порядок</label><input id="mSort" type="number" value="0"></div>
       <div style="display:flex;align-items:flex-end"><label class="sw" style="margin-bottom:8px"><input type="checkbox" id="mAvail" checked>В наличии</label></div>
     </div>
+    <label class="sw" style="margin:14px 0 0;font-size:15px"><input type="checkbox" id="mOpen">Цену вписывает официант (рыба на вес и т.п.)</label>
+    <p class="soft" style="font-size:13px;margin:4px 0 0">Цена в меню будет подсказкой, например за 1 кг. Себестоимость тоже укажите за ту же единицу.</p>
+    <div>
+    </div>
     <p class="msg" id="mMsg"></p>
     <div class="acts">
       <button type="button" class="btn dan hide" id="mDel">Удалить</button><span class="sp"></span>
@@ -459,7 +464,7 @@ function renderItems(){
     if(!its.length&&q)continue;
     html+=`<h2 class="cat-h">${esc(c.name)}</h2>`+(its.length?its.map(i=>`<div class="row">
       <button class="th" data-up="${i.id}" title="Загрузить фото" aria-label="Загрузить фото: ${esc(i.name)}">${thumb(i)}<span class="cam">+</span></button>
-      <div class="nm"><b>${esc(i.name)}</b><small>${esc(i.weight)}</small></div>
+      <div class="nm"><b>${esc(i.name)}${i.open_price?` <span class="opb">✍ цена вручную</span>`:""}</b><small>${esc(i.weight)}</small></div>
       <div class="costw"><small class="ml">Себестоимость</small><div class="price"><input type="number" min="0" step="500" value="${Number(i.cost)||""}" placeholder="0" data-cost="${i.id}" aria-label="Себестоимость ${esc(i.name)}"><span>сум</span></div>${marginTag(i)}</div>
       <div class="pricew"><small class="ml">Цена продажи</small><div class="price"><input type="number" min="0" step="500" value="${Number(i.price)}" data-price="${i.id}" aria-label="Цена ${esc(i.name)}"><span>сум</span></div></div>
       <label class="sw"><input type="checkbox" data-av="${i.id}" ${i.available?"checked":""}>${i.available?"Есть":"Нет"}</label>
@@ -481,7 +486,7 @@ $("list").addEventListener("click",e=>{const b=e.target.closest("[data-edit]");i
 $("quickFile").onchange=async e=>{const f=e.target.files[0],it=D.items.find(i=>i.id==upId);if(!f||!it)return;
   const btn=document.querySelector(`[data-up="${it.id}"]`);if(btn)btn.classList.add("busy");
   try{const blob=await shrink(f);const fd=new FormData();fd.append("file",blob,"photo.jpg");const pid=(await api("/api/admin/photo",{method:"POST",body:fd})).id;
-    await api("/api/admin/items/"+it.id,{method:"PUT",body:JSON.stringify({category_id:it.category_id,name:it.name,description:it.description,weight:it.weight,price:it.price,cost:it.cost||0,tags:it.tags,available:it.available,photo_id:pid,sort:it.sort})});
+    await api("/api/admin/items/"+it.id,{method:"PUT",body:JSON.stringify({category_id:it.category_id,name:it.name,description:it.description,weight:it.weight,price:it.price,cost:it.cost||0,tags:it.tags,available:it.available,open_price:!!it.open_price,photo_id:pid,sort:it.sort})});
     await reload();toast("Фото добавлено: "+it.name)}catch(err){toast(err.message);if(btn)btn.classList.remove("busy")}};
 $("addItem").onclick=()=>{if(!D.categories.length){toast("Сначала создайте категорию");return}openItem(null)};
 function showPhoto(){const box=$("mPhoto");
@@ -490,7 +495,7 @@ function showPhoto(){const box=$("mPhoto");
 function openItem(i){edit=i;newPhoto=null;photoId=i?i.photo_id:null;
   $("mTitle").textContent=i?"Изменить блюдо":"Новое блюдо";$("mCat").value=i?i.category_id:($("fCat").value||D.categories[0].id);
   $("mName").value=i?i.name:"";$("mDesc").value=i?i.description:"";$("mPrice").value=i?i.price:"";$("mCost").value=i&&i.cost?i.cost:"";$("mWeight").value=i?i.weight:"";
-  $("mSort").value=i?i.sort:0;$("mAvail").checked=i?i.available:true;
+  $("mSort").value=i?i.sort:0;$("mAvail").checked=i?i.available:true;$("mOpen").checked=!!(i&&i.open_price);
   document.querySelectorAll(".tags input").forEach(c=>c.checked=!!i&&i.tags.includes(c.value));
   $("mDel").classList.toggle("hide",!i);$("mMsg").textContent="";$("mFile").value="";showPhoto();$("modal").classList.add("show");setTimeout(()=>$("mName").focus(),50)}
 const closeM=()=>$("modal").classList.remove("show");
@@ -501,7 +506,7 @@ $("mFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{newPhot
 $("mNoPhoto").onclick=()=>{newPhoto=null;photoId=null;$("mFile").value="";showPhoto()};
 $("itemForm").onsubmit=async e=>{e.preventDefault();$("mSave").disabled=true;$("mMsg").textContent="";
   try{if(newPhoto){const fd=new FormData();fd.append("file",newPhoto,"photo.jpg");photoId=(await api("/api/admin/photo",{method:"POST",body:fd})).id;newPhoto=null}
-    const body={category_id:+$("mCat").value,name:$("mName").value.trim(),description:$("mDesc").value.trim(),weight:$("mWeight").value.trim(),price:Math.max(0,parseInt($("mPrice").value)||0),cost:Math.max(0,parseInt($("mCost").value)||0),sort:parseInt($("mSort").value)||0,available:$("mAvail").checked,photo_id:photoId,tags:[...document.querySelectorAll(".tags input:checked")].map(c=>c.value)};
+    const body={category_id:+$("mCat").value,name:$("mName").value.trim(),description:$("mDesc").value.trim(),weight:$("mWeight").value.trim(),price:Math.max(0,parseInt($("mPrice").value)||0),cost:Math.max(0,parseInt($("mCost").value)||0),sort:parseInt($("mSort").value)||0,available:$("mAvail").checked,open_price:$("mOpen").checked,photo_id:photoId,tags:[...document.querySelectorAll(".tags input:checked")].map(c=>c.value)};
     await api(edit?"/api/admin/items/"+edit.id:"/api/admin/items",{method:edit?"PUT":"POST",body:JSON.stringify(body)});closeM();await reload();toast("Сохранено")}
   catch(err){$("mMsg").textContent=err.message}finally{$("mSave").disabled=false}};
 $("mDel").onclick=async()=>{if(!edit||!ask(`Удалить «${edit.name}»? Это нельзя отменить.`))return;
