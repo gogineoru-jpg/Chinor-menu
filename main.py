@@ -12,7 +12,7 @@ Chinor Milliy taomlari — рабочая программа кафе для с�
   SECRET_KEY      — необязательно
   TZ_OFFSET       — смещение часового пояса в часах (по умолчанию 5 — Ташкент)
 """
-import os, time, hmac, hashlib, secrets
+import os, time, hmac, hashlib, secrets, json, gzip, base64, threading, urllib.request, urllib.parse, urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1304,6 +1304,148 @@ def del_res(rid: int, db: Session = Depends(get_db)):
     db.delete(r)
     db.commit()
     return {"ok": True}
+
+
+# ---------- бэкап на Яндекс.Диск ----------
+YA_TOKEN = os.getenv("YANDEX_DISK_TOKEN", "").strip()
+YA_DIR = "disk:/Chinor-backup"
+KEEP_DAYS = 30
+BACKUP_HOUR = 3  # 03:00 по Ташкенту
+_backup_lock = threading.Lock()
+
+
+def export_all() -> bytes:
+    """Все таблицы в один JSON, сжатый gzip."""
+    out = {"app": "chinor", "version": 1, "created": datetime.now(TZ).isoformat(), "tables": {}}
+    with engine.connect() as con:
+        for t in Base.metadata.sorted_tables:
+            rows = []
+            for r in con.execute(t.select()).mappings():
+                d = {}
+                for k, v in r.items():
+                    if isinstance(v, datetime):
+                        v = v.isoformat()
+                    elif isinstance(v, (bytes, bytearray, memoryview)):
+                        v = {"b64": base64.b64encode(bytes(v)).decode()}
+                    d[k] = v
+                rows.append(d)
+            out["tables"][t.name] = rows
+    return gzip.compress(json.dumps(out, ensure_ascii=False).encode("utf-8"))
+
+
+def _ya(method, path, params=None, data=None, headers=None, timeout=60):
+    url = "https://cloud-api.yandex.net/v1/disk/" + path
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    h = {"Authorization": "OAuth " + YA_TOKEN, "Accept": "application/json"}
+    h.update(headers or {})
+    req = urllib.request.Request(url, data=data, method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = r.read()
+            return r.status, (json.loads(body) if body else {})
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except Exception:
+            return e.code, {}
+
+
+def _save_status(ok: bool, msg: str):
+    with SessionLocal() as db:
+        for k, v in (("backup_last", datetime.now(TZ).strftime("%Y-%m-%d %H:%M")), ("backup_ok", "1" if ok else "0"),
+                     ("backup_msg", msg[:300])):
+            st = db.get(Setting, k)
+            if st:
+                st.value = v
+            else:
+                db.add(Setting(key=k, value=v))
+        if ok:
+            day = datetime.now(TZ).strftime("%Y-%m-%d")
+            st = db.get(Setting, "backup_day")
+            if st:
+                st.value = day
+            else:
+                db.add(Setting(key="backup_day", value=day))
+        db.commit()
+
+
+def run_backup():
+    """Сделать бэкап и отправить на Яндекс.Диск. Возвращает (ok, сообщение)."""
+    if not YA_TOKEN:
+        return False, "Не задан YANDEX_DISK_TOKEN в настройках Render"
+    if not _backup_lock.acquire(blocking=False):
+        return False, "Бэкап уже выполняется"
+    try:
+        data = export_all()
+        _ya("PUT", "resources", {"path": YA_DIR})  # папка (если уже есть — 409, это нормально)
+        name = "chinor-" + datetime.now(TZ).strftime("%Y-%m-%d_%H-%M") + ".json.gz"
+        code, j = _ya("GET", "resources/upload", {"path": f"{YA_DIR}/{name}", "overwrite": "true"})
+        if code != 200 or "href" not in j:
+            raise RuntimeError(j.get("message") or j.get("description") or f"Яндекс ответил {code}")
+        up = urllib.request.Request(j["href"], data=data, method=j.get("method", "PUT"))
+        with urllib.request.urlopen(up, timeout=120) as r:
+            if r.status not in (200, 201, 202):
+                raise RuntimeError(f"Загрузка не удалась: {r.status}")
+        # удалить копии старше KEEP_DAYS
+        code, lst = _ya("GET", "resources", {"path": YA_DIR, "limit": 500, "fields": "_embedded.items.name,_embedded.items.created"})
+        cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
+        for it in (lst.get("_embedded", {}) or {}).get("items", []):
+            try:
+                created = datetime.fromisoformat(it["created"].replace("Z", "+00:00"))
+                if created < cutoff and it["name"].startswith("chinor-"):
+                    _ya("DELETE", "resources", {"path": f"{YA_DIR}/{it['name']}", "permanently": "true"})
+            except Exception:
+                pass
+        msg = f"{name} · {round(len(data) / 1024)} КБ"
+        _save_status(True, msg)
+        return True, msg
+    except Exception as e:
+        msg = str(e) or e.__class__.__name__
+        _save_status(False, msg)
+        return False, msg
+    finally:
+        _backup_lock.release()
+
+
+def _backup_loop():
+    while True:
+        try:
+            now_l = datetime.now(TZ)
+            if YA_TOKEN and now_l.hour >= BACKUP_HOUR:
+                with SessionLocal() as db:
+                    done = setting(db, "backup_day", "")
+                if done != now_l.strftime("%Y-%m-%d"):
+                    run_backup()
+        except Exception:
+            pass
+        time.sleep(600)
+
+
+@app.on_event("startup")
+def _start_backup_thread():
+    threading.Thread(target=_backup_loop, daemon=True).start()
+
+
+@app.get("/api/admin/backup", dependencies=[Depends(admin_only)])
+def backup_status(db: Session = Depends(get_db)):
+    return {"configured": bool(YA_TOKEN), "last": setting(db, "backup_last", ""), "ok": setting(db, "backup_ok", "") == "1",
+            "msg": setting(db, "backup_msg", ""), "keep_days": KEEP_DAYS, "hour": BACKUP_HOUR}
+
+
+@app.post("/api/admin/backup", dependencies=[Depends(admin_only)])
+def backup_now():
+    ok, msg = run_backup()
+    if not ok:
+        raise HTTPException(400, msg)
+    return {"ok": True, "msg": msg}
+
+
+@app.get("/api/admin/backup/download", dependencies=[Depends(admin_only)])
+def backup_download():
+    name = "chinor-" + datetime.now(TZ).strftime("%Y-%m-%d_%H-%M") + ".json.gz"
+    return Response(export_all(), media_type="application/gzip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 # ---------- страницы ----------

@@ -292,6 +292,11 @@ button.th.busy{opacity:.5}
       <label for="s_phone">Телефон</label><input id="s_phone" name="phone">
       <div class="acts"><button class="btn pri">Сохранить</button></div>
     </form>
+    <div class="form bk">
+      <h3 style="font-size:18px;margin:30px 0 4px">Резервные копии</h3>
+      <p class="soft" style="margin:0 0 8px" id="bkInfo">Загрузка…</p>
+      <div class="acts"><button class="btn pri" type="button" id="bkNow">Сделать бэкап сейчас</button><button class="btn" type="button" id="bkDl">Скачать копию на компьютер</button></div>
+    </div>
     <div class="form danger">
       <h3 style="font-size:18px;margin:36px 0 4px;color:var(--red)">Удалить все заказы</h3>
       <p class="soft" style="margin:0 0 8px">Удаляет все заказы, чеки, долги и историю кухни — например, после тестов перед открытием. Меню, сотрудники и зарплата останутся. Отменить нельзя.</p>
@@ -368,7 +373,7 @@ $("logout").onclick=()=>{localStorage.removeItem("chinorToken");location.replace
 
 const TABS=["report","debts","items","cats","pay","staff","settings"];
 function tab(t){document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.t===t));TABS.forEach(x=>$("t-"+x).classList.toggle("hide",x!==t));
-  if(t==="report")loadReport();if(t==="debts")loadDebts();if(t==="staff")loadUsers();if(t==="pay")loadPay()}
+  if(t==="report")loadReport();if(t==="debts")loadDebts();if(t==="staff")loadUsers();if(t==="pay")loadPay();if(t==="settings")loadBackup()}
 $("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b)tab(b.dataset.t)};
 
 /* ===== ОТЧЁТ ===== */
@@ -576,6 +581,13 @@ $("eForm").onsubmit=async e=>{e.preventDefault();$("eMsg").textContent="";
 $("eDel").onclick=async()=>{if(!eEdit||!ask(T("Удалить сотрудника и все его записи о выдачах?")))return;
   try{await api("/api/admin/employees/"+eEdit.id,{method:"DELETE"});$("eForm").classList.add("hide");loadPay()}catch(err){$("eMsg").textContent=err.message}};
 
+async function loadBackup(){try{const b=await api("/api/admin/backup");
+  $("bkInfo").innerHTML=(b.configured?`${T("Каждую ночь в")} 0${b.hour}:00 ${T("копия всех данных отправляется на Яндекс.Диск в папку")} <b>Chinor-backup</b>. ${T("Хранятся последние")} ${b.keep_days} ${T("дней")}.`:`<b style="color:var(--red)">${T("Яндекс.Диск не подключён")}</b> — ${T("в Render не задан YANDEX_DISK_TOKEN. Скачать копию на компьютер можно и без него.")}`)
+    +(b.last?`<br>${T("Последний бэкап")}: <b>${esc(b.last)}</b> — <span style="color:${b.ok?"var(--g2)":"var(--red)"}">${b.ok?"✓ "+esc(b.msg):T("ошибка")+": "+esc(b.msg)}</span>`:"");
+  $("bkNow").disabled=!b.configured}catch(e){$("bkInfo").textContent=e.message}}
+$("bkNow").onclick=async()=>{$("bkNow").disabled=true;toast(T("Делаю бэкап…"));try{const r=await api("/api/admin/backup",{method:"POST"});toast(T("Бэкап отправлен на Яндекс.Диск ✓"))}catch(e){toast(e.message)}loadBackup()};
+$("bkDl").onclick=async()=>{try{const r=await fetch("/api/admin/backup/download",{headers:{Authorization:"Bearer "+token}});if(!r.ok)throw new Error("Ошибка "+r.status);
+  const bl=await r.blob(),u=URL.createObjectURL(bl),l=document.createElement("a");l.href=u;l.download=(r.headers.get("Content-Disposition")||"").split('filename="')[1]?.replace('"',"")||"chinor-backup.json.gz";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}catch(e){toast(e.message)}};
 $("wipeGo").onclick=async()=>{const w=$("wipeW").value.trim();if(!w){toast(T("Для подтверждения впишите слово УДАЛИТЬ"));return}
   if(!ask("Точно удалить ВСЕ заказы? Это нельзя отменить."))return;
   try{const r=await api("/api/admin/orders/wipe",{method:"POST",body:JSON.stringify({confirm:w})});$("wipeW").value="";toast(T("Удалено заказов")+": "+r.deleted)}catch(err){toast(err.message)}};
