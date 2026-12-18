@@ -1000,6 +1000,35 @@ def admin_delete_order(oid: int, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
+@app.post("/api/admin/orders/{oid}/reopen", dependencies=[Depends(admin_only)])
+def admin_reopen_order(oid: int, db: Session = Depends(get_db)):
+    """Открыть закрытый (или отменённый) заказ заново, чтобы админ мог его исправить и закрыть ещё раз."""
+    o = db.get(Order, oid)
+    if not o:
+        raise HTTPException(404, "Заказ не найден")
+    if o.status == "open":
+        return order_dict(db, o)
+    if (o.debt_paid or 0) > 0:
+        raise HTTPException(400, "По этому чеку уже принята оплата долга — сначала разберитесь с долгом")
+    busy = db.scalar(select(Order).where(Order.status == "open", Order.table_no == o.table_no, Order.id != o.id))
+    if busy:
+        if o.table_no > TAKEAWAY_BASE:
+            used = set(db.scalars(select(Order.table_no).where(Order.status == "open", Order.table_no > TAKEAWAY_BASE)))
+            o.table_no = next(n for n in range(TAKEAWAY_BASE + 1, 1000) if n not in used)
+        else:
+            raise HTTPException(400, "Этот стол сейчас занят — закройте или пересадите текущий заказ")
+    o.status = "open"
+    o.closed_at = None
+    o.closed_by = ""
+    o.payment = ""
+    o.pay_cash = o.pay_card = o.pay_transfer = o.pay_debt = o.pay_comp = 0
+    o.debt_name = o.debt_phone = o.comp_name = ""
+    o.debt_closed_at = None
+    o.waiter_earn = 0
+    db.commit()
+    return order_dict(db, o)
+
+
 class WipeIn(BaseModel):
     confirm: str
 

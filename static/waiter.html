@@ -652,6 +652,8 @@ $("back2").onclick=()=>{show("vTables");loadTables()};
 (async()=>{
   try{MENU=await api("/api/menu")}catch(e){toast(e.message)}
   await loadTables();
+  // ссылка вида /waiter#o123 — сразу открыть этот заказ (админ исправляет закрытый чек)
+  const mo=location.hash.match(/^#o(\d+)$/);if(mo){history.replaceState(null,"",location.pathname);openOrder(+mo[1])}
   // столы опрашиваются всегда — уведомление «готово» приходит на любом экране
   setInterval(()=>{loadTables();if(!$("vOrder").classList.contains("hide")&&ORDER&&$("menuSheet").classList.contains("hide")&&$("dlg").classList.contains("hide"))api("/api/orders/"+ORDER.id).then(o=>{ORDER=o;renderOrder()}).catch(()=>{})},5000);
   setInterval(()=>api("/api/menu").then(m=>MENU=m).catch(()=>{}),60000);
